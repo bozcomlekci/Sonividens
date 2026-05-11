@@ -13,13 +13,12 @@ binaries you built yourself.
 
 ### Alternative: download the prebuilt binary
 
-A code-signed Windows exe is checked in under [`dist/sonividens.exe`](dist/sonividens.exe).
+A packed release including the prebuilt executable and all shaders is available in `dist/Sonividens-Portable.zip`.
 
-**[⬇ Download sonividens.exe](https://github.com/bozcomlekci/Sonividens/raw/main/dist/sonividens.exe)** (~255 KB, signed by `CN=SonividensDev`)
+**[⬇ Download Sonividens-Portable.zip](https://github.com/bozcomlekci/Sonividens/raw/main/dist/Sonividens-Portable.zip)**
 
-Place it next to the `assets/` folder from this repository and double-click.
-See [`dist/README.md`](dist/README.md) for the full controls reference and
-signature-verification command.
+Extract the ZIP anywhere on your system and run `sonividens.exe`. The executable expects the `assets/` folder to be right next to it.
+See [`dist/README.md`](dist/README.md) for the full controls reference and signature-verification command.
 
 > ⚠️ **Caveat:** Sonividens is signed with a self-signed developer certificate,
 > not a paid CA-issued one. On first launch Windows SmartScreen will show

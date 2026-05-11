@@ -62,3 +62,15 @@ if (SONIVIDENS_BUILD_TESTS)
     target_compile_options(sonividens_analyzer_test PRIVATE -Wall -Wextra -Wpedantic)
   endif()
 endif()
+
+# Installation rules for packaging
+install(TARGETS sonividens DESTINATION .)
+install(DIRECTORY assets DESTINATION .)
+
+# CPack configuration
+set(CPACK_PACKAGE_NAME "Sonividens")
+set(CPACK_PACKAGE_VENDOR "Batuhan Ozcomlekci")
+set(CPACK_PACKAGE_VERSION "0.2.0")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Live Audio Visualizer")
+set(CPACK_GENERATOR "ZIP")
+include(CPack)

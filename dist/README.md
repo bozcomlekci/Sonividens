@@ -1,15 +1,20 @@
 # Sonividens — Prebuilt Windows binary
 
-`sonividens.exe` is the signed Windows release. Double-click to run.
+`Sonividens-Portable.zip` contains the signed Windows release and all required shader assets.
 
 ## Running
 
-The binary loads its fragment shaders from `assets/shaders/` relative to the
-project root. From this folder, the shader loader walks up to the parent
-directory automatically, so as long as the parent directory contains the
-`assets/` folder shipped with this repository, the app will find its shaders.
+Extract the `.zip` archive completely. The output will look like this:
 
-If you copy the exe elsewhere, copy the `assets/` folder alongside it.
+```
+Sonividens/
+  assets/
+    shaders/
+      ...
+  sonividens.exe
+```
+
+Double-click `sonividens.exe` to run. The binary loads its fragment shaders from `assets/shaders/` relative to its current directory.
 
 ## Code signing
 
