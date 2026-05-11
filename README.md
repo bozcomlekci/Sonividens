@@ -1,0 +1,160 @@
+# Sonividens
+
+Sonividens is a cross-platform live audio visualizer. It captures playing audio via WASAPI loopback and uses the frequency data to drive real-time OpenGL shader displays. The design goal is to create responsive, high-performance visualizations.
+
+## Get Sonividens (Windows 10 / 11)
+
+### Recommended: build from source (10 minutes, always works)
+
+Follow [**BUILD.md**](BUILD.md) — step-by-step for non-developers. It walks
+through installing the free Visual Studio Build Tools, running two `cmake`
+commands, and launching the app. No security prompts because Windows trusts
+binaries you built yourself.
+
+### Alternative: download the prebuilt binary
+
+A code-signed Windows exe is checked in under [`dist/sonividens.exe`](dist/sonividens.exe).
+
+**[⬇ Download sonividens.exe](https://github.com/bozcomlekci/Sonividens/raw/main/dist/sonividens.exe)** (~255 KB, signed by `CN=SonividensDev`)
+
+Place it next to the `assets/` folder from this repository and double-click.
+See [`dist/README.md`](dist/README.md) for the full controls reference and
+signature-verification command.
+
+> ⚠️ **Caveat:** Sonividens is signed with a self-signed developer certificate,
+> not a paid CA-issued one. On first launch Windows SmartScreen will show
+> "Windows protected your PC" — click **More info → Run anyway**. If
+> **Smart App Control** is enabled on your machine (default-on for some
+> Windows 11 installs), it will block the binary outright with no override —
+> use the build-from-source path above instead.
+
+## Principles
+
+1. Visual effects react cleanly to beat, energy, and musical section changes without random chaos.
+2. Runtime code stays portable and low level, with clean seams for later backend swaps.
+3. Offline analysis layers from the original prototype remain intact for future synchronization features, but the primary mode runs purely on live input.
+4. Shader structure is minimal—just a fullscreen quad passing uniforms derived from audio features.
+
+## Initial roadmap
+
+### Phase 1 - Core runtime
+- [x] Create repository structure and CMake build.
+- [x] Define normalized audio feature data structures for offline or live sources.
+- [x] Add deterministic event scheduler logic for future expansions.
+
+### Phase 2 - Audio pipeline
+- [x] Add song analysis import format with BPM, beats, bars, sections, RMS, and FFT bands.
+- [x] Add runtime feature interpolation from baked data.
+- [x] Add live input mode with WASAPI loopback capture and in-process FFT analyzer.
+
+### Phase 3 - Platform layer
+- [x] Add shader preset architecture for renderer integration.
+- [ ] Abstract audio backend for non-Windows platforms.
+- [ ] Abstract input backend.
+- [ ] Validate desktop first, then handheld and console targets.
+
+## Current architecture
+
+### core/
+- Original timing and scheduling codebase retained but not active in the live playback loop.
+
+### audio/
+- `live_capture.*` sets up a loopback thread to grab WASAPI mix buffer samples.
+- `live_analyzer.*` processes windowed buffers using an in-process Radix-2 Cooley-Tukey FFT (`fft.*`).
+- `features.*` defines portable feature types such as energy, onset strength, and spectrum bands.
+
+## Visualizer layer
+
+Sonividens ships ten fragment-shader visualizations driven by live audio
+features. The renderer is fullscreen-quad GLSL only — no meshes, no models —
+so each shader is the entire scene. `VisualizerDirector` maps the audio
+feature frame to a stable set of normalized uniforms (`u_bassEnergy`,
+`u_midEnergy`, `u_highEnergy`, `u_onsetStrength`, `u_beatPulse`, the 32-bin
+`u_spectrum[]` log-frequency array, the 64-sample CRT wave history, and per-
+shader extras like `u_rotYaw`/`u_rotPitch` and `u_showBackground`). Shader
+sources live in `assets/shaders/`.
+
+### Visualizations (cycle order)
+
+| # | Name | What it is |
+|---|------|------------|
+| 1 | `audio_sphere_transparent` | Raymarched 3D sphere with refraction, Beer–Lambert absorption, back-lit subsurface scattering, fresnel rim. **Default.** |
+| 2 | `spectrum_bars`            | 32 log-frequency bars from ~30 Hz to ~16 kHz with peak-hold tips, glow, scanlines, and a reflection strip |
+| 3 | `crt_scope`                | Audio-driven oscilloscope trace with 64-sample history, phase integration that only advances under signal, and CRT scanlines/grid |
+| 4 | `pixel_mosaic`             | Chunky pixelated noise field driven by mid energy with onset-triggered hot pixels |
+| 5 | `aurora_ribbon`            | Stacked sine ribbons crossing the canvas at multiple frequencies and angles, drifting with the warp uniform |
+| 6 | `bloom_tunnel`             | Forward-motion tunnel with bloom that intensifies on beat |
+| 7 | `kaleidoscope`             | Eight-petal radial fold over dense concentric rings + cross-hatching, drifting with mid energy |
+| 8 | `plasma_field`             | Seven-sine interference field — frequencies modulated by every band so each kick/hat/vocal moves the pattern |
+| 9 | `julia_fractal`            | Audio-driven Julia set — `c` walks a circle in the complex plane (phase by time + mid, radius by onset), bass-driven zoom, smooth-iteration coloring |
+| 10| `audio_sphere_earth`       | Realistic earth: continent bitmap, biome shading, polar caps, cloud cover with shadows, off-axis sun, Rayleigh-blue atmosphere ring, terminator sunset band, night-side city lights |
+
+## Live audio mode
+
+The runtime captures whatever Windows is currently mixing via WASAPI
+loopback. Spotify, Chrome, Discord, system sounds — anything routed through
+the default render endpoint drives the shader uniforms in real time. No
+microphone, no setup — just play audio on the same machine.
+
+### Controls
+
+While the window is focused:
+
+| Key | Action |
+|-----|--------|
+| ← / → | Previous / next visualization (cycles with wrap-around) |
+| `R`  | Random visualization |
+| ↑ / ↓ | Audio sensitivity up / down (×1.25 step, range 0.25× – 4×) |
+| `Q` / `E` | Window opacity down / up (0.1 step, range 0.20 – 1.00) |
+| `B`  | Toggle shader background — when off, the supporting shaders paint background regions transparent so the subject floats on the desktop |
+| `W`  | Toggle widget (borderless/topmost) mode |
+| `F5` | Jump directly to the Earth sphere |
+
+| Mouse | Action |
+|-------|--------|
+| Left-drag (main canvas) | Rotate the audio sphere (yaw + pitch, with momentum on release) |
+| Right-drag              | Same as left-drag — useful when the cursor is near the top strip |
+| Drag the top 22 px strip (borderless mode) | Move the window |
+| Hover top-right corner  | Reveals the close button — click to exit |
+| Resize the edges        | Resize the window (12 px hit zones at the borders / corners) |
+
+The background-toggle (`B`) is wired in `audio_sphere_transparent`,
+`audio_sphere_earth`, `crt_scope`, `spectrum_bars`, and `julia_fractal` —
+shaders without a clean foreground/background split ignore it.
+
+Supported audio formats: 32-bit float (Windows default mix format) and
+16-bit PCM. Other formats (24-bit packed, etc.) currently produce silence;
+extend `LiveCapture::capture_loop_` if you need them.
+
+## Build
+
+For step-by-step instructions aimed at first-time builders see
+[**BUILD.md**](BUILD.md). The short version, once you have the Visual Studio
+Build Tools and CMake installed:
+
+```powershell
+cmake -S . -B build
+cmake --build build --config Release
+.\build\Release\sonividens.exe
+```
+
+A direct `g++` build also works under MinGW/MSYS2:
+
+```bash
+g++ -std=c++20 -Wall -Wextra -Wpedantic -Isrc \
+  src/main.cpp src/app.cpp \
+  src/audio/features.cpp src/audio/feature_bank.cpp \
+  src/audio/fft.cpp src/audio/live_analyzer.cpp src/audio/live_capture.cpp \
+  src/core/conductor.cpp src/core/scheduler.cpp \
+  src/game/command.cpp src/game/scoring.cpp \
+  src/render/visualizer.cpp src/render/gl.cpp \
+  src/render/window.cpp src/render/renderer.cpp \
+  -lopengl32 -luser32 -lgdi32 -lole32 -lmmdevapi -o sonividens
+./sonividens.exe
+```
+
+## Near-term next steps
+
+1. Remove leftover rhythmic gameplay analysis modules.
+2. Abstract audio backend to support macOS/Linux natively.
+3. Optimize shader uniform passes.

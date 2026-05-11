@@ -1,0 +1,16 @@
+t=0.014 bar=0 beat=0 sub=0 rms=0.202 beat_strength=0.880 section=intro input=PATA
+t=0.137 bar=0 beat=0 sub=1 rms=0.222 beat_strength=0.708 section=intro
+t=0.251 bar=0 beat=0 sub=2 rms=0.240 beat_strength=0.552 section=intro
+t=0.384 bar=0 beat=0 sub=3 rms=0.283 beat_strength=0.791 section=intro
+t=0.500 bar=0 beat=1 sub=0 rms=0.320 beat_strength=1.000 section=intro input=PATA
+t=0.633 bar=0 beat=1 sub=1 rms=0.293 beat_strength=0.733 section=intro
+t=0.750 bar=0 beat=1 sub=2 rms=0.270 beat_strength=0.500 section=intro
+t=0.883 bar=0 beat=1 sub=3 rms=0.313 beat_strength=0.740 section=intro
+t=1.000 bar=0 beat=2 sub=0 rms=0.350 beat_strength=0.950 section=intro input=PATA
+t=1.133 bar=0 beat=2 sub=1 rms=0.323 beat_strength=0.699 section=intro
+t=1.250 bar=0 beat=2 sub=2 rms=0.300 beat_strength=0.480 section=intro
+t=1.383 bar=0 beat=2 sub=3 rms=0.343 beat_strength=0.757 section=intro
+t=1.503 bar=0 beat=3 sub=0 rms=0.379 beat_strength=0.995 section=intro input=PON command=march
+t=1.630 bar=0 beat=3 sub=1 rms=0.354 beat_strength=0.766 section=intro
+t=1.767 bar=0 beat=3 sub=2 rms=0.336 beat_strength=0.575 section=intro
+t=1.884 bar=0 beat=3 sub=3 rms=0.378 beat_strength=0.749 section=intro
