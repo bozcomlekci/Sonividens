@@ -19,7 +19,8 @@ enum class VisualShaderId {
     BloomTunnel,
     Kaleidoscope,
     PlasmaField,
-    JuliaFractal,
+    Mandelbrot2D,
+    Mandelbrot3D,
     AudioSphereEarth
 };
 

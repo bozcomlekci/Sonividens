@@ -44,6 +44,21 @@ This pass implemented the audio loopback and Windows OpenGL renderer integration
 - [ ] Unplug headphones during playback → no crash.
 - [ ] Close window → process exits cleanly within ~200 ms.
 
+## Mandelbrot Fractal update (added 2026-05-12)
+
+### Files added
+- `assets/shaders/mandelbrot_2d.frag` — classic 2D Mandelbrot with bass-driven zoom
+- `assets/shaders/mandelbrot_3d.frag` — raymarched Mandelbulb with reactive power and rotation
+
+### Files updated
+- `src/render/visualizer.hpp` — replaced `JuliaFractal` with `Mandelbrot2D` and `Mandelbrot3D`
+- `src/render/visualizer.cpp` — updated shader mapping and cycling logic
+- `src/render/renderer.cpp` — updated shader loading loop
+- `README.md`, `SHADERS.md` — updated visualization list and descriptions
+
+### Files removed
+- `assets/shaders/julia_fractal.frag`
+
 ## Implementation details
 - **ScoreProcessor**: Evaluates input timing accuracy (Perfect, Great, Good, Miss) against the musical grid provided by the Conductor.
 - **Combo Tracking**: Increments on successful command matching.

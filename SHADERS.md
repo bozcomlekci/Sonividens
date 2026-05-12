@@ -21,6 +21,12 @@ Use during choruses and big peaks. It leans into projectM-style tunnel motion an
 ### crt_scope
 Use during breakdowns or tactical moments. It behaves like a stylized oscilloscope with scanlines and a restrained glow.
 
+### mandelbrot_2d
+A classic 2D Mandelbrot explorer. It uses audio-driven zoom (bass) and center-point modulation to reveal high-detail regions. The palette reacts to mid energy and onsets.
+
+### mandelbrot_3d
+A raymarched Mandelbulb fractal. The power of the fractal (its "spikiness") is modulated by bass energy, while the overall glow and coloring react to mids and highs. Supports mouse rotation via `u_rotYaw` and `u_rotPitch`.
+
 ## Runtime mapping
 The CPU-side `VisualizerDirector` maps imported audio features into renderer-friendly uniforms:
 - `beat_pulse`

@@ -46,5 +46,5 @@ Once running:
 | B                    | Toggle background (transparent on the desktop) |
 | W                    | Toggle widget (borderless) mode                |
 | F5                   | Jump to Earth sphere                           |
-| Left/Right mouse drag| Rotate the audio sphere (with momentum)        |
+| Left/Right mouse drag| Rotate the audio sphere or 3D fractal (with momentum) |
 | Drag top strip       | Move the window (borderless mode)              |

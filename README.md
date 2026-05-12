@@ -84,9 +84,10 @@ sources live in `assets/shaders/`.
 | 5 | `aurora_ribbon`            | Stacked sine ribbons crossing the canvas at multiple frequencies and angles, drifting with the warp uniform |
 | 6 | `bloom_tunnel`             | Forward-motion tunnel with bloom that intensifies on beat |
 | 7 | `kaleidoscope`             | Eight-petal radial fold over dense concentric rings + cross-hatching, drifting with mid energy |
-| 8 | `plasma_field`             | Seven-sine interference field — frequencies modulated by every band so each kick/hat/vocal moves the pattern |
-| 9 | `julia_fractal`            | Audio-driven Julia set — `c` walks a circle in the complex plane (phase by time + mid, radius by onset), bass-driven zoom, smooth-iteration coloring |
-| 10| `audio_sphere_earth`       | Realistic earth: continent bitmap, biome shading, polar caps, cloud cover with shadows, off-axis sun, Rayleigh-blue atmosphere ring, terminator sunset band, night-side city lights |
+| 8 | `plasma_field`            | Seven-sine interference field — frequencies modulated by every band so each kick/hat/vocal moves the pattern |
+| 9 | `mandelbrot_2d`           | Audio-driven Mandelbrot set — dynamic zoom driven by bass, center-point exploration, and energy-reactive coloring |
+| 10| `mandelbrot_3d`           | Raymarched Mandelbulb fractal — reactive power (shaping) by bass, rotation by mouse/time, and mid-energy glow |
+| 11| `audio_sphere_earth`       | Realistic earth: continent bitmap, biome shading, polar caps, cloud cover with shadows, off-axis sun, Rayleigh-blue atmosphere ring, terminator sunset band, night-side city lights |
 
 ## Live audio mode
 
@@ -111,15 +112,16 @@ While the window is focused:
 
 | Mouse | Action |
 |-------|--------|
-| Left-drag (main canvas) | Rotate the audio sphere (yaw + pitch, with momentum on release) |
+| Left-drag (main canvas) | Rotate the audio sphere or 3D fractal (yaw + pitch, with momentum on release) |
 | Right-drag              | Same as left-drag — useful when the cursor is near the top strip |
 | Drag the top 22 px strip (borderless mode) | Move the window |
 | Hover top-right corner  | Reveals the close button — click to exit |
 | Resize the edges        | Resize the window (12 px hit zones at the borders / corners) |
 
 The background-toggle (`B`) is wired in `audio_sphere_transparent`,
-`audio_sphere_earth`, `crt_scope`, `spectrum_bars`, and `julia_fractal` —
-shaders without a clean foreground/background split ignore it.
+`audio_sphere_earth`, `crt_scope`, `spectrum_bars`, `mandelbrot_2d`, and
+`mandelbrot_3d` — shaders without a clean foreground/background split ignore
+it.
 
 Supported audio formats: 32-bit float (Windows default mix format) and
 16-bit PCM. Other formats (24-bit packed, etc.) currently produce silence;

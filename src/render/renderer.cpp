@@ -92,7 +92,8 @@ bool VisualRenderer::init() {
     load_and_create(VisualShaderId::BloomTunnel);
     load_and_create(VisualShaderId::Kaleidoscope);
     load_and_create(VisualShaderId::PlasmaField);
-    load_and_create(VisualShaderId::JuliaFractal);
+    load_and_create(VisualShaderId::Mandelbrot2D);
+    load_and_create(VisualShaderId::Mandelbrot3D);
     load_and_create(VisualShaderId::AudioSphereEarth);
 
     if (shader_programs_.empty()) {

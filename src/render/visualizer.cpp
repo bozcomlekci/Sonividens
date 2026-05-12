@@ -93,7 +93,8 @@ std::string_view VisualizerDirector::shader_name(VisualShaderId shader) {
         case VisualShaderId::Kaleidoscope: return "kaleidoscope";
         case VisualShaderId::PlasmaField:  return "plasma_field";
         case VisualShaderId::SpectrumBars: return "spectrum_bars";
-        case VisualShaderId::JuliaFractal: return "julia_fractal";
+        case VisualShaderId::Mandelbrot2D:  return "mandelbrot_2d";
+        case VisualShaderId::Mandelbrot3D:  return "mandelbrot_3d";
     }
     return "audio_sphere_transparent";
 }
@@ -109,7 +110,8 @@ std::string_view VisualizerDirector::shader_path(VisualShaderId shader) {
         case VisualShaderId::Kaleidoscope: return "assets/shaders/kaleidoscope.frag";
         case VisualShaderId::PlasmaField:  return "assets/shaders/plasma_field.frag";
         case VisualShaderId::SpectrumBars: return "assets/shaders/spectrum_bars.frag";
-        case VisualShaderId::JuliaFractal: return "assets/shaders/julia_fractal.frag";
+        case VisualShaderId::Mandelbrot2D:  return "assets/shaders/mandelbrot_2d.frag";
+        case VisualShaderId::Mandelbrot3D:  return "assets/shaders/mandelbrot_3d.frag";
     }
     return "assets/shaders/audio_sphere_transparent.frag";
 }
@@ -123,8 +125,9 @@ VisualShaderId next_shader(VisualShaderId current) {
         case VisualShaderId::AuroraRibbon:           return VisualShaderId::BloomTunnel;
         case VisualShaderId::BloomTunnel:            return VisualShaderId::Kaleidoscope;
         case VisualShaderId::Kaleidoscope:           return VisualShaderId::PlasmaField;
-        case VisualShaderId::PlasmaField:            return VisualShaderId::JuliaFractal;
-        case VisualShaderId::JuliaFractal:           return VisualShaderId::AudioSphereEarth;
+        case VisualShaderId::PlasmaField:            return VisualShaderId::Mandelbrot2D;
+        case VisualShaderId::Mandelbrot2D:           return VisualShaderId::Mandelbrot3D;
+        case VisualShaderId::Mandelbrot3D:           return VisualShaderId::AudioSphereEarth;
         case VisualShaderId::AudioSphereEarth:       return VisualShaderId::AudioSphereTransparent;
     }
     return VisualShaderId::AudioSphereTransparent;
@@ -140,8 +143,9 @@ VisualShaderId prev_shader(VisualShaderId current) {
         case VisualShaderId::BloomTunnel:            return VisualShaderId::AuroraRibbon;
         case VisualShaderId::Kaleidoscope:           return VisualShaderId::BloomTunnel;
         case VisualShaderId::PlasmaField:            return VisualShaderId::Kaleidoscope;
-        case VisualShaderId::JuliaFractal:           return VisualShaderId::PlasmaField;
-        case VisualShaderId::AudioSphereEarth:       return VisualShaderId::JuliaFractal;
+        case VisualShaderId::Mandelbrot2D:           return VisualShaderId::PlasmaField;
+        case VisualShaderId::Mandelbrot3D:           return VisualShaderId::Mandelbrot2D;
+        case VisualShaderId::AudioSphereEarth:       return VisualShaderId::Mandelbrot3D;
     }
     return VisualShaderId::AudioSphereTransparent;
 }
