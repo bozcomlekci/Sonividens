@@ -201,7 +201,7 @@ void VisualRenderer::render(const VisualState& state, int width, int height) {
     set_float("u_rotPitch",     state.uniforms.rot_pitch);
     set_float("u_showBackground", state.uniforms.show_background);
     if (GeometryVisuals::handles(it->first)) {
-        const auto accent = geometry_.accent(it->first);
+        const auto accent = geometry_.accent(it->first, state.uniforms.geometry);
         glUniform3f(glGetUniformLocation(prog, "u_accent"), accent[0], accent[1], accent[2]);
     }
 

@@ -140,3 +140,47 @@ Most textbook parameters are periodic or only weakly chaotic, so each band comes
 - [ ] → from `halvorsen_attractor` steps through Lorenz, Aizawa, Thomas, Dadras, then the Earth.
 - [ ] Each attractor surges with the bass and stays framed while rotating.
 
+## Attractor controls (added 2026-12-05)
+
+Live keyboard controls for the five attractors:
+- `[` / `]`: number of points, 1–12
+- `-` / `=`: trail length, ¼×–2×
+- `,` / `.`: flow speed, ¼×–4×
+- `C`: palette (native, rainbow, fire, ice, aurora, mono)
+- `T`: auto-rotation
+- `0`: reset
+
+The settings are shared by all five attractors, and the keys only act while an attractor is on screen.
+
+### Files added
+- `src/render/geometry_controls.hpp`: `GeometryControls` (state, steps, clamping, reset) and the palette table; portable and header-only.
+- `docs/previews/attractor_rainbow.jpg`
+
+### Files updated
+- `src/render/visualizer.hpp`: `VisualUniforms::geometry` carries the controls.
+- `src/render/geometry_visuals.{hpp,cpp}`:
+  - the controls drive lead count, trail length, speed, palette and auto-rotation
+  - the backdrop halo follows the palette
+- `src/render/line_art.{hpp,cpp}`, `assets/shaders/line_art.{vert,frag}`: a rainbow palette that colours by the angle round the attractor's axis. A per-lead rainbow mixed additively to white, so the colour now follows position instead.
+- `src/render/window.{hpp,cpp}`:
+  - a `WM_CHAR` queue with `was_char_typed()`, so punctuation keys follow the keyboard layout
+  - `clear_input()`, called by App at the end of every frame. Previously, keys nothing handled stayed queued forever, and a key pressed on one visual could fire later on another.
+- `src/app.{hpp,cpp}`: `handle_geometry_keys_()` applies the keys and logs the settings, e.g. `[attractor] points 5 | trails 1.00x | speed 1.00x | palette native | auto-rotate on`.
+- `src/tests/attractor_test.cpp`:
+  - control stepping, clamping, palette cycling and reset
+  - every attractor's trail ring holds the longest trail the controls allow
+- `README.md`, `SHADERS.md`, `CLAUDE.md`
+
+### Verification
+- `sonividens_attractor_test` passes.
+- All five attractors render headlessly under Mesa with no GL errors across lead counts 1/5/12, every palette, and the trail and speed extremes.
+- `app.cpp` and the window code pass a syntax check against the Windows headers with MinGW. That check needs the two existing GCC-only default-argument errors patched out locally: `scoring.hpp:29` and `window.hpp:36`, which MSVC accepts.
+- **Not yet done:** an MSVC build and a keyboard check on Windows.
+
+### Manual smoke checklist
+- [ ] On an attractor, `[` / `]` change the number of glowing heads, and the console logs the settings.
+- [ ] `-` / `=` and `,` / `.` visibly change trail length and speed; `0` restores the defaults.
+- [ ] `C` cycles through the six palettes, and the backdrop halo follows.
+- [ ] `T` stops the slow spin, and dragging still rotates.
+- [ ] On a non-attractor visual, the keys only print a hint.
+

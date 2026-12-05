@@ -114,6 +114,17 @@ While the window is focused:
 | `B`  | Toggle shader background — when off, the supporting shaders paint background regions transparent so the subject floats on the desktop |
 | `W`  | Toggle widget (borderless/topmost) mode |
 | `F5` | Jump directly to the Earth sphere |
+| `[` / `]` | Attractors: fewer / more moving points (1 – 12) |
+| `-` / `=` | Attractors: shorter / longer trails (¼× – 2× each attractor's default) |
+| `,` / `.` | Attractors: slower / faster flow (¼× – 4×, on top of the music) |
+| `C` | Attractors: next palette — native, rainbow, fire, ice, aurora, mono |
+| `T` | Attractors: auto-rotation on / off |
+| `0` | Attractors: reset the controls above |
+
+The attractor controls apply to all five attractors at once, and only while
+one of them is on screen. The punctuation keys are read as typed
+characters, so they follow your keyboard layout; `+`, `<`, `>` and the
+numpad `+` / `-` work too.
 
 | Mouse | Action |
 |-------|--------|

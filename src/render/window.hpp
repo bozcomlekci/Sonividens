@@ -25,7 +25,8 @@ public:
 
     struct WindowState {
         bool should_close = false;
-        std::deque<int> key_queue;
+        std::deque<int> key_queue;       // virtual-key codes (WM_KEYDOWN)
+        std::deque<wchar_t> char_queue;  // typed characters (WM_CHAR)
         int width = 0;
         int height = 0;
         bool is_borderless = false;
@@ -40,6 +41,12 @@ public:
     void swap_buffers();
     bool should_close() const;
     bool was_key_pressed(int vkey);
+    // Typed character, after the keyboard layout is applied. Use this for
+    // punctuation, whose virtual-key codes differ between layouts.
+    bool was_char_typed(wchar_t c);
+    // Drops keys and characters nothing consumed this frame, so a key
+    // pressed on one visual does not fire later on another.
+    void clear_input();
     void toggle_borderless();
 
     // Whole-window translucency via WS_EX_LAYERED + LWA_ALPHA. opacity in

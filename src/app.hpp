@@ -20,6 +20,10 @@ public:
     int run();
 
 private:
+    // Applies the attractor control keys ([ ] - = , . C T 0) when `shader`
+    // is a geometry visual, and logs the new settings.
+    void handle_geometry_keys_(render::VisualShaderId shader);
+
     audio::FeatureBank                       feature_bank_;
     audio::LiveCapture                       live_capture_;
     core::Conductor                          conductor_;
@@ -33,6 +37,7 @@ private:
     float                                    audio_sensitivity_ = 1.0f;
     float                                    app_opacity_       = 1.0f;
     bool                                     show_background_   = true;
+    render::GeometryControls                 geometry_controls_;  // attractor keys
 
     // Sphere rotation driven by right-mouse drag, with momentum that decays
     // exponentially after release. Angles in radians.

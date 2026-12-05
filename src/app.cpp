@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <initializer_list>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
@@ -232,6 +233,9 @@ int App::run() {
 
         if (shader_override_) visual.shader = *shader_override_;
 
+        handle_geometry_keys_(visual.shader);
+        visual.uniforms.geometry = geometry_controls_;
+
         static int last_w = 0, last_h = 0;
         if (window_.width() != last_w || window_.height() != last_h) {
             last_w = window_.width();
@@ -243,10 +247,46 @@ int App::run() {
             renderer_.render(visual, last_w, last_h);
             window_.swap_buffers();
         }
+
+        // Keys nothing handled this frame are dropped rather than queued.
+        window_.clear_input();
     }
 
     live_capture_.stop();
     return 0;
+}
+
+void App::handle_geometry_keys_(render::VisualShaderId shader) {
+    // Punctuation and '0' are read as typed characters, so they work on any
+    // keyboard layout; letters use virtual keys like the other controls.
+    auto typed = [&](std::initializer_list<wchar_t> chars) {
+        bool any = false;
+        for (wchar_t c : chars) any = window_.was_char_typed(c) || any;
+        return any;
+    };
+    render::GeometryControls c = geometry_controls_;
+    bool hit = false;
+    if (typed({L'['}))                { c.fewer_leads();        hit = true; }
+    if (typed({L']'}))                { c.more_leads();         hit = true; }
+    if (typed({L'-'}))                { c.shorter_trails();     hit = true; }
+    if (typed({L'=', L'+'}))          { c.longer_trails();      hit = true; }
+    if (typed({L',', L'<'}))          { c.slower();             hit = true; }
+    if (typed({L'.', L'>'}))          { c.faster();             hit = true; }
+    if (window_.was_key_pressed('C')) { c.next_palette();       hit = true; }
+    if (window_.was_key_pressed('T')) { c.toggle_auto_rotate(); hit = true; }
+    if (typed({L'0'}))                { c.reset();              hit = true; }
+    if (!hit) return;
+
+    if (!render::GeometryVisuals::handles(shader)) {
+        std::cout << "[attractor] these keys control the attractor visuals\n";
+        return;
+    }
+    geometry_controls_ = c;
+    std::ostringstream line;
+    line << std::fixed << std::setprecision(2) << "[attractor] points " << c.leads << " | trails "
+         << c.trail_scale() << "x | speed " << c.speed_scale() << "x | palette "
+         << render::control_palette(c.palette).name << " | auto-rotate " << (c.auto_rotate ? "on" : "off");
+    std::cout << line.str() << '\n';
 }
 
 } // namespace sonividens

@@ -12,6 +12,8 @@
 namespace sonividens::render {
 
 // One strange-attractor visual: the simulation plus its audio mapping.
+// VisualUniforms::geometry adds the live controls: number of leads, trail
+// length, speed, palette and auto-rotation.
 //   bass + onsets -> integration speed (the points rush on loud passages)
 //   mids          -> the spec's parameter, swept inside its chaotic band
 //   beat          -> head size and trail glow
@@ -27,7 +29,8 @@ public:
     // fast-forwarded.
     void render(const VisualUniforms& u, LineArtRenderer& art, int width, int height);
 
-    LinePalette palette() const;
+    // The palette selected by `controls`.
+    LinePalette palette(const GeometryControls& controls) const;
     const AttractorSystem& system() const { return system_; }
 
 private:
@@ -61,7 +64,7 @@ public:
     static bool handles(VisualShaderId id);
 
     // Palette colour for the backdrop halo.
-    std::array<float, 3> accent(VisualShaderId id) const;
+    std::array<float, 3> accent(VisualShaderId id, const GeometryControls& controls) const;
 
     void render(VisualShaderId id, const VisualUniforms& u, int width, int height);
 

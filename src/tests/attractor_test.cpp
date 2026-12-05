@@ -3,16 +3,20 @@
 // attractor kind runs through the same checks; the per-kind expectations
 // live in kExpect below.
 #include "render/attractors.hpp"
+#include "render/geometry_controls.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <set>
+#include <string>
 #include <tuple>
 #include <vector>
 
 using sonividens::render::attractor_spec;
+using sonividens::render::control_palette;
+using sonividens::render::GeometryControls;
 using sonividens::render::AttractorKind;
 using sonividens::render::AttractorSpec;
 using sonividens::render::AttractorSystem;
@@ -95,9 +99,11 @@ void test_spec_is_consistent(const AttractorSpec& s) {
         check(v >= s.param_min && v <= s.param_max, s.name, "default/quiet/busy lie inside the band");
     }
     check(s.step > 0.0f && s.trail_spacing >= s.step, s.name, "trail spacing >= RK4 step");
-    // Leave the ring room to show trails twice the default length.
-    check(s.trail_time > 0.0f && s.trail_time / s.trail_spacing <= AttractorSystem::kTrailCapacity / 2 + 0.5f,
-          s.name, "default trail fits in half the trail ring");
+    // The trail ring must hold the longest trail the controls can ask for.
+    const float longest = GeometryControls::step_scale(GeometryControls::kMaxTrailStep);
+    check(s.trail_time > 0.0f &&
+              s.trail_time * longest / s.trail_spacing <= static_cast<float>(AttractorSystem::kTrailCapacity) + 0.5f,
+          s.name, "the longest trail fits in the trail ring");
     check(s.base_speed > 0.0f, s.name, "positive base speed");
     check(s.hue >= 0.0f && s.hue <= 1.0f, s.name, "hue in [0,1]");
 }
@@ -282,6 +288,50 @@ void test_determinism_and_controls(const AttractorSpec& s) {
     check(a.param() == s.param_min, s.name, "parameter clamped low");
 }
 
+void test_controls() {
+    const char* n = "controls";
+    GeometryControls c;
+    check(c.leads == 5 && c.palette == 0 && c.auto_rotate, n, "defaults: five leads, native palette, rotating");
+    check(near(c.trail_scale(), 1.0f, 1e-6f) && near(c.speed_scale(), 1.0f, 1e-6f), n, "defaults: 1x trails and speed");
+    check(GeometryControls::kMaxLeads == AttractorSystem::kMaxLeads, n, "lead limit matches the engine");
+
+    for (int i = 0; i < 20; ++i) c.more_leads();
+    check(c.leads == GeometryControls::kMaxLeads, n, "leads clamp high");
+    for (int i = 0; i < 20; ++i) c.fewer_leads();
+    check(c.leads == 1, n, "leads clamp at one");
+
+    c.longer_trails();
+    check(near(c.trail_scale(), std::sqrt(2.0f), 1e-5f), n, "trails step by sqrt(2)");
+    for (int i = 0; i < 20; ++i) c.longer_trails();
+    check(near(c.trail_scale(), 2.0f, 1e-5f), n, "trails clamp at 2x");
+    for (int i = 0; i < 20; ++i) c.shorter_trails();
+    check(near(c.trail_scale(), 0.25f, 1e-6f), n, "trails clamp at 0.25x");
+    for (int i = 0; i < 20; ++i) c.faster();
+    check(near(c.speed_scale(), 4.0f, 1e-5f), n, "speed clamps at 4x");
+    for (int i = 0; i < 20; ++i) c.slower();
+    check(near(c.speed_scale(), 0.25f, 1e-6f), n, "speed clamps at 0.25x");
+
+    std::set<std::string> names;
+    for (int i = 0; i < GeometryControls::kPaletteCount; ++i) {
+        check(c.palette == i, n, "C steps through the palettes in order");
+        names.insert(control_palette(c.palette).name);
+        c.next_palette();
+    }
+    check(c.palette == 0, n, "palettes wrap round to native");
+    check(names.size() == static_cast<std::size_t>(GeometryControls::kPaletteCount), n, "palette names are unique");
+    check(std::string(control_palette(0).name) == "native", n, "palette 0 is native");
+    check(&control_palette(-1) == &control_palette(GeometryControls::kPaletteCount - 1), n, "palette index wraps");
+
+    c.toggle_auto_rotate();
+    check(!c.auto_rotate, n, "T toggles auto-rotation");
+    c.next_palette();
+    c.reset();
+    const GeometryControls fresh;
+    check(c.leads == fresh.leads && c.trail_step == fresh.trail_step && c.speed_step == fresh.speed_step &&
+              c.palette == fresh.palette && c.auto_rotate == fresh.auto_rotate,
+          n, "0 resets every control");
+}
+
 void test_lorenz_equations() {
     const AttractorSpec& s = attractor_spec(AttractorKind::Lorenz);
     const Vec3f d = s.derivative({1.0f, 2.0f, 3.0f}, 28.0f);
@@ -330,6 +380,7 @@ void test_halvorsen_equations() {
 } // namespace
 
 int main() {
+    test_controls();
     test_halvorsen_equations();
     test_lorenz_equations();
     test_aizawa_equations();

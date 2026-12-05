@@ -1,6 +1,7 @@
 #pragma once
 
 #include "audio/features.hpp"
+#include "render/geometry_controls.hpp"
 
 #include <array>
 #include <string_view>
@@ -57,6 +58,9 @@ struct VisualUniforms {
     std::array<float, 64> wave_history {};
     std::array<float, 64> freq_history {};
     std::array<float, 64> phase_history {};
+
+    // Attractor controls (keys [ ] - = , . C T 0); other visuals ignore them.
+    GeometryControls geometry {};
 };
 
 struct VisualState {

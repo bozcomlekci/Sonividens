@@ -40,6 +40,9 @@ struct LinePalette {
     float hue_base   = 0.655f;  // 0..1
     float hue_spread = 0.016f;  // hue step between consecutive leads
     float saturation = 1.0f;    // scale on the shader's saturation
+    // Rainbow: hue runs once round the colour wheel with the angle around
+    // LineArtFrame::hue_axis, instead of stepping per lead.
+    bool  rainbow    = false;
 };
 
 // Column-major 3x3 (OpenGL layout): m[col * 3 + row].
@@ -49,6 +52,10 @@ using Mat3 = std::array<float, 9>;
 // tilts it toward the viewer by `pitch`; scaled by `scale`.
 Mat3 orbit_view(const Vec3f& up_axis, float yaw, float pitch, float scale);
 
+// Two unit vectors perpendicular to `axis` (and to each other), forming a
+// right-handed basis (e1, axis, e3) -- the same one orbit_view uses.
+void perpendicular_basis(const Vec3f& axis, Vec3f& e1, Vec3f& e3);
+
 // HSV (all 0..1) -> RGB, for accents computed on the CPU.
 std::array<float, 3> hsv_to_rgb(float h, float s, float v);
 
@@ -56,6 +63,7 @@ struct LineArtFrame {
     Mat3        view {};
     Vec3f       center {};
     LinePalette palette {};
+    Vec3f       hue_axis {0.0f, 0.0f, 1.0f};   // world axis for the rainbow palette
     int         lead_count = 1;                 // number of palette slots in use
     std::array<float, 12> lead_energy {};      // per-slot brightness drive, 0..1
     float       hue_shift   = 0.0f;

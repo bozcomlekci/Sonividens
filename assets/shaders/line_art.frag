@@ -7,6 +7,7 @@ in float v_age;
 in float v_lead;
 in float v_intensity;
 in float v_depth;
+in vec2  v_around;
 
 out vec4 fragColor;
 
@@ -14,6 +15,7 @@ uniform float u_mode;
 uniform float u_hueBase;      // palette hue
 uniform float u_hueSpread;    // hue step between leads
 uniform float u_saturation;   // palette saturation scale
+uniform float u_rainbow;      // 1 = hue follows the angle round the palette axis
 uniform float u_leadCount;
 uniform float u_hueShift;
 uniform float u_beatPulse;
@@ -28,10 +30,13 @@ vec3 hsv2rgb(vec3 c) {
 }
 
 // Each lead gets its own hue step around the palette hue, centred on the
-// palette; onsets (hue_shift) lean the whole palette a little.
+// palette (or, for the rainbow palette, the hue runs round the palette
+// axis); onsets (hue_shift) lean the whole palette a little.
 vec3 lead_colour(float lead, float whiten) {
-    float hue = u_hueBase + (lead - 0.5 * (u_leadCount - 1.0)) * u_hueSpread
-              + clamp(u_hueShift, 0.0, 0.6) * 0.09;
+    float hue = u_rainbow > 0.5
+              ? u_hueBase + atan(v_around.y, v_around.x) * 0.15915494
+              : u_hueBase + (lead - 0.5 * (u_leadCount - 1.0)) * u_hueSpread;
+    hue += clamp(u_hueShift, 0.0, 0.6) * 0.09;
     float sat = mix(0.78, 0.18, whiten) * u_saturation;
     return hsv2rgb(vec3(fract(hue), sat, 1.0));
 }

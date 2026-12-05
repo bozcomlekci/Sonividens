@@ -48,13 +48,19 @@ Mat3 rot_x(float a) {
 
 } // namespace
 
+void perpendicular_basis(const Vec3f& axis, Vec3f& e1, Vec3f& e3) {
+    const Vec3f e2     = normalize(axis);
+    const Vec3f helper = std::fabs(e2.x) < 0.9f ? Vec3f {1.0f, 0.0f, 0.0f} : Vec3f {0.0f, 1.0f, 0.0f};
+    e1 = normalize(cross(e2, helper));
+    e3 = cross(e1, e2);
+}
+
 Mat3 orbit_view(const Vec3f& up_axis, float yaw, float pitch, float scale) {
     // Right-handed basis with the up axis as its second row: rows (e1, e2,
     // e3) with e3 = e1 x e2, so the attractor is never mirrored.
-    const Vec3f e2     = normalize(up_axis);
-    const Vec3f helper = std::fabs(e2.x) < 0.9f ? Vec3f {1.0f, 0.0f, 0.0f} : Vec3f {0.0f, 1.0f, 0.0f};
-    const Vec3f e1     = normalize(cross(e2, helper));
-    const Vec3f e3     = cross(e1, e2);
+    Vec3f e1, e3;
+    perpendicular_basis(up_axis, e1, e3);
+    const Vec3f e2 = normalize(up_axis);
     Mat3 view = mul(rot_x(pitch), mul(rot_y(yaw), from_rows(e1, e2, e3)));
     for (float& m : view) m *= scale;
     return view;
@@ -108,6 +114,13 @@ void LineArtRenderer::draw(const std::vector<LineVertex>& vertices,
     glUniform1f(loc("u_hueBase"), frame.palette.hue_base);
     glUniform1f(loc("u_hueSpread"), frame.palette.hue_spread);
     glUniform1f(loc("u_saturation"), frame.palette.saturation);
+    glUniform1f(loc("u_rainbow"), frame.palette.rainbow ? 1.0f : 0.0f);
+    {
+        Vec3f e1, e3;
+        perpendicular_basis(frame.hue_axis, e1, e3);
+        glUniform3f(loc("u_hueE1"), e1.x, e1.y, e1.z);
+        glUniform3f(loc("u_hueE3"), e3.x, e3.y, e3.z);
+    }
     glUniform1f(loc("u_leadCount"), static_cast<float>(std::max(frame.lead_count, 1)));
     glUniform1f(loc("u_hueShift"), frame.hue_shift);
     glUniform1f(loc("u_beatPulse"), frame.beat);

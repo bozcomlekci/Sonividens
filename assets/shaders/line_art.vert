@@ -11,14 +11,18 @@ uniform float u_aspect;      // width / height
 uniform float u_focal;       // 1 / tan(fov / 2)
 uniform float u_camDist;     // camera distance in unit space
 uniform float u_pixelScale;  // framebuffer height / 1080
+uniform vec3  u_hueE1;       // basis perpendicular to the rainbow palette's axis
+uniform vec3  u_hueE3;
 
 out float v_age;
 out float v_lead;
 out float v_intensity;
 out float v_depth;
+out vec2  v_around;          // position round the rainbow axis (the angle is taken per fragment)
 
 void main() {
-    vec3  p = u_view * (a_pos - u_center);
+    vec3  q = a_pos - u_center;
+    vec3  p = u_view * q;
     float w = max(u_camDist - p.z, 0.25);
 
     // Square canvas regardless of window shape: fit to the short side.
@@ -31,4 +35,5 @@ void main() {
     v_lead      = a_info.y;
     v_intensity = a_info.w;
     v_depth     = clamp(0.5 + 0.5 * p.z, 0.0, 1.0);   // 1 = nearest the viewer
+    v_around    = vec2(dot(q, u_hueE1), dot(q, u_hueE3));
 }

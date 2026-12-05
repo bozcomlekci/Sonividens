@@ -94,6 +94,22 @@ dy/dt = cy - xz + z     d = 2, e = 9
 dz/dt = dxy - ez        c: 1.90 → 2.30
 ```
 
+### Live controls
+All five attractors share one set of keyboard controls (`GeometryControls` in `render/geometry_controls.hpp`), which App passes down in `VisualUniforms::geometry`:
+
+| Keys | Control | Range |
+|------|---------|-------|
+| `[` / `]` | moving points (leads) | 1 – 12, default 5 |
+| `-` / `=` | trail length | ¼× – 2× the attractor's default, in √2 steps |
+| `,` / `.` | flow speed, on top of the audio drive | ¼× – 4×, in √2 steps |
+| `C` | palette | native, rainbow, fire, ice, aurora, mono |
+| `T` | auto-rotation | on / off; mouse drag still works |
+| `0` | reset | |
+
+All twelve leads are always integrated, so a new point appears with its full trail. The trail ring holds the longest trail the controls allow; `sonividens_attractor_test` checks this for every attractor. The rainbow palette colours by the angle round the attractor's axis, so the colours stay attached to the shape as it turns: the two Lorenz wings get different colours, and the Aizawa sphere is wrapped in a colour wheel.
+
+![Rainbow palette on Halvorsen, Lorenz, Aizawa and Dadras](docs/previews/attractor_rainbow.jpg)
+
 ## Runtime mapping
 The CPU-side `VisualizerDirector` maps imported audio features into renderer-friendly uniforms:
 - `beat_pulse`

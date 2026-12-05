@@ -8,8 +8,13 @@
 namespace sonividens::render {
 namespace {
 
-constexpr float kFill          = 0.88f;  // radius on screen of the 99th-percentile distance (unit sphere = 1)
-constexpr int   kDefaultLeads  = 5;      // as in the Music of Mathematics animation
+constexpr float kFill = 0.88f;  // radius on screen of the 99th-percentile distance (unit sphere = 1)
+
+static_assert(GeometryControls::kMaxLeads == AttractorSystem::kMaxLeads);
+
+int lead_count(const GeometryControls& c) {
+    return std::clamp(c.leads, GeometryControls::kMinLeads, GeometryControls::kMaxLeads);
+}
 
 float approach(float current, float target, float rate, float dt) {
     return current + (target - current) * (1.0f - std::exp(-rate * dt));
@@ -57,8 +62,10 @@ AttractorVisual::AttractorVisual(AttractorKind kind)
     vertices_.reserve(verts);
 }
 
-LinePalette AttractorVisual::palette() const {
-    return {system_.spec().hue, 0.016f, 1.0f};
+LinePalette AttractorVisual::palette(const GeometryControls& controls) const {
+    const ControlPalette& p = control_palette(controls.palette);
+    const float hue = controls.palette == 0 ? system_.spec().hue : p.hue;
+    return {hue, p.spread, p.saturation, p.rainbow};
 }
 
 void AttractorVisual::update(const VisualUniforms& u) {
@@ -66,7 +73,8 @@ void AttractorVisual::update(const VisualUniforms& u) {
     const float dt = frame_dt(has_time_, last_time_, u.time_seconds);
 
     // Rise quickly on hits, relax slowly so motion doesn't stutter between beats.
-    const float target = spec.base_speed + spec.bass_speed * u.bass_energy + spec.onset_speed * u.onset_strength;
+    const float target = (spec.base_speed + spec.bass_speed * u.bass_energy + spec.onset_speed * u.onset_strength) *
+                         u.geometry.speed_scale();
     speed_ = approach(speed_, target, target > speed_ ? 6.0f : 1.5f, dt);
 
     // Mids reshape the attractor slowly within its chaotic band.
@@ -75,9 +83,9 @@ void AttractorVisual::update(const VisualUniforms& u) {
     system_.set_param(spec.param_quiet + (spec.param_busy - spec.param_quiet) * m);
 
     const float spark_strength = std::clamp(0.35f + 0.9f * u.onset_strength + 0.4f * u.high_energy, 0.0f, 1.0f);
-    system_.advance(speed_ * dt, dt, spark_strength, kDefaultLeads);
+    system_.advance(speed_ * dt, dt, spark_strength, lead_count(u.geometry));
 
-    auto_yaw_ += dt * (0.10f + 0.20f * u.mid_energy);
+    if (u.geometry.auto_rotate) auto_yaw_ += dt * (0.10f + 0.20f * u.mid_energy);
 
     for (int i = 0; i < AttractorSystem::kMaxLeads; ++i) {
         lead_energy_[i] = approach(lead_energy_[i], std::clamp(band_for_slot(u, i), 0.0f, 1.0f), 8.0f, dt);
@@ -87,7 +95,7 @@ void AttractorVisual::update(const VisualUniforms& u) {
 void AttractorVisual::build(const VisualUniforms& u) {
     vertices_.clear();
     batches_.clear();
-    const int leads = kDefaultLeads;
+    const int leads = lead_count(u.geometry);
     auto range_from = [&](unsigned prim, LineMode mode, std::size_t first) {
         batches_.push_back({prim, mode, static_cast<int>(first), static_cast<int>(vertices_.size() - first)});
     };
@@ -117,10 +125,11 @@ void AttractorVisual::build(const VisualUniforms& u) {
     range_from(GL_POINTS, LineMode::Dot, first);
 
     // Lead trails, oldest -> newest so age runs 1 -> 0 along each strip.
-    const std::size_t total = system_.trail_size();
-    const std::size_t want  = static_cast<std::size_t>(system_.spec().trail_time / system_.spec().trail_spacing);
-    const std::size_t n     = std::min(total, want);
-    const float       inv   = n > 1 ? 1.0f / static_cast<float>(n - 1) : 0.0f;
+    const AttractorSpec& spec  = system_.spec();
+    const std::size_t    total = system_.trail_size();
+    const std::size_t    want  = static_cast<std::size_t>(spec.trail_time * u.geometry.trail_scale() / spec.trail_spacing);
+    const std::size_t    n     = std::min(total, want);
+    const float          inv   = n > 1 ? 1.0f / static_cast<float>(n - 1) : 0.0f;
     for (int l = 0; l < leads; ++l) {
         first = vertices_.size();
         for (std::size_t i = 0; i < n; ++i) {
@@ -158,8 +167,9 @@ void AttractorVisual::render(const VisualUniforms& u, LineArtRenderer& art, int 
     frame.view        = orbit_view(spec.up_axis, auto_yaw_ + u.rot_yaw, spec.view_tilt + u.rot_pitch,
                                    kFill / std::max(system_.radius(), 1e-3f));
     frame.center      = system_.center();
-    frame.palette     = palette();
-    frame.lead_count  = kDefaultLeads;
+    frame.palette     = palette(u.geometry);
+    frame.hue_axis    = spec.up_axis;
+    frame.lead_count  = lead_count(u.geometry);
     frame.lead_energy = lead_energy_;
     frame.hue_shift   = u.hue_shift;
     frame.beat        = u.beat_pulse;
@@ -199,9 +209,12 @@ AttractorVisual& GeometryVisuals::attractor(AttractorKind kind) {
     return *slot;
 }
 
-std::array<float, 3> GeometryVisuals::accent(VisualShaderId id) const {
+std::array<float, 3> GeometryVisuals::accent(VisualShaderId id, const GeometryControls& controls) const {
     if (const auto kind = attractor_kind(id)) {
-        return hsv_to_rgb(attractor_spec(*kind).hue, 0.6f, 1.0f);
+        // Native and rainbow keep the visual's own hue for the halo.
+        const ControlPalette& p = control_palette(controls.palette);
+        const bool  own = controls.palette == 0 || p.rainbow;
+        return hsv_to_rgb(own ? attractor_spec(*kind).hue : p.hue, 0.6f * p.saturation, 1.0f);
     }
     return {0.35f, 0.4f, 1.0f};
 }

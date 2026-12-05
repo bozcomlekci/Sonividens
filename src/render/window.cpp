@@ -49,6 +49,9 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
         case WM_KEYDOWN:
             if (state) state->key_queue.push_back(static_cast<int>(wparam));
             return 0;
+        case WM_CHAR:
+            if (state) state->char_queue.push_back(static_cast<wchar_t>(wparam));
+            return 0;
         case WM_SIZE:
             if (state) {
                 state->width = LOWORD(lparam);
@@ -272,6 +275,21 @@ bool Window::was_key_pressed(int vkey) {
         }
     }
     return false;
+}
+
+bool Window::was_char_typed(wchar_t c) {
+    for (auto it = state_.char_queue.begin(); it != state_.char_queue.end(); ++it) {
+        if (*it == c) {
+            state_.char_queue.erase(it);
+            return true;
+        }
+    }
+    return false;
+}
+
+void Window::clear_input() {
+    state_.key_queue.clear();
+    state_.char_queue.clear();
 }
 
 void Window::toggle_borderless() {
