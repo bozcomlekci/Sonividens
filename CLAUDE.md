@@ -23,7 +23,8 @@ g++ -std=c++20 -Wall -Wextra -Wpedantic -Isrc \
   src/render/window.cpp src/render/renderer.cpp \
   src/render/attractors.cpp src/render/line_art.cpp src/render/geometry_visuals.cpp \
   src/render/epicycles.cpp src/render/harmonograph.cpp src/render/pendulum_fan.cpp \
-  src/render/math_visuals.cpp \
+  src/render/math_visuals.cpp src/render/live_controls.cpp \
+  src/render/reaction_diffusion.cpp src/render/field_texture.cpp src/render/field_visuals.cpp \
   -lopengl32 -luser32 -lgdi32 -lole32 -lmmdevapi -o sonividens
 ```
 
@@ -79,8 +80,17 @@ Strange attractors are data: an `AttractorSpec` in `render/attractors.cpp` holds
 
 The math visuals (`fourier_epicycles`, `harmonograph`, `pendulum_fan`) share the pass and the controls. Their simulations are portable classes: `EpicycleSystem`, `Harmonograph` and `PendulumFan` in `render/epicycles.cpp`, `harmonograph.cpp` and `pendulum_fan.cpp`. `render/math_visuals.cpp` maps the audio onto them and builds the geometry.
 - **Figure changes:** each visual changes figure on a bass hit from `visual_util::HitDetector` (`render/visual_util.hpp`), at most every 20 s. The detector rides the bass's troughs. `onset_strength` saturates near 1 on dense music, so a plain rising edge on it never re-arms.
-- **Unused controls:** a visual with no use for a control says so through `GeometryVisuals::uses_leads()` / `uses_auto_rotate()`, and App then leaves that setting alone.
+- **Unused controls:** `control_use()` in `render/live_controls.cpp` lists the keys each visual uses, and what `[ ]` and `T` mean on it. App applies a key only where it is used, so a key a visual ignores never changes a shared setting behind the user's back, and logs `[controls] ...` lines from `describe_controls()`.
 - **Tests:** a figure change must never make the pen jump. `sonividens_math_visuals_test` checks this, along with the maths: m-fold symmetry, energy conservation and the normal modes.
+
+### Field visuals (texture pass)
+
+For any id where `FieldVisuals::handles(id)` is true, `VisualRenderer` calls `FieldVisuals::prepare` just before drawing the fullscreen quad. It steps that visual's simulation on the CPU, uploads it to a one-channel `FieldTexture` (`render/field_texture.cpp`: texture unit 0, linear filtering; the GL 1.1 texture calls need no function loading) and sets the visual's own uniforms. The renderer unbinds the texture after the draw. Like the geometry visuals, each is created the first time it is shown.
+
+`reaction_diffusion` is the first. `GrayScott` (`render/reaction_diffusion.cpp`, portable) runs Karl Sims' discrete Gray–Scott model on a 256×144 grid with closed edges, and `advect()` adds the slow zoom and swirl that keep the pattern flowing outward. `assets/shaders/reaction_diffusion.frag` smooths the texture with a cubic B-spline and lights it as a height field.
+- **Regimes:** `regime_rates(s)` is the path the music sweeps, spots (s = 0) to worms to coral (s = 1). Keep the rates inside `GrayScott`'s clamp band: outside it, the explicit step can blow up or the pattern dies out.
+- **Speed:** B decays toward zero away from the pattern, and its tail used to sink into denormal floats, which made a frame 2.6× slower; `step_row` flushes it below `kFlush`. The row update takes restrict pointers so it vectorizes. Each frame's iterations stop at a 5 ms budget, and while the pattern grows in from its seeds, the rest of the budget goes to extra iterations, so no build stalls a frame.
+- **Tests:** `sonividens_pattern_visuals_test` checks the mass balance (diffusion conserves A + B with closed edges), the flush, the advection's direction, and that every point on the regime path stays alive and that spots and coral look like themselves.
 
 `Window` queues `WM_KEYDOWN` virtual keys (`was_key_pressed`) and `WM_CHAR` characters (`was_char_typed`, used for punctuation so it follows the keyboard layout). App calls `clear_input()` at the end of every frame, so a key nothing handles is dropped and never fires later. `AttractorSystem` integrates any spec with RK4. Keep each parameter band chaotic: Halvorsen with `a ≳ 1.65` is periodic, not chaotic. `sonividens_attractor_test` measures the Lyapunov exponent across every band, and a new kind needs an entry in its `kExpect` table.
 

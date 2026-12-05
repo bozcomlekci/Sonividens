@@ -8,7 +8,6 @@
 #include <array>
 #include <memory>
 #include <optional>
-#include <string>
 #include <vector>
 
 namespace sonividens::render {
@@ -65,15 +64,6 @@ public:
     bool ready() const { return art_.ready(); }
 
     static bool handles(VisualShaderId id);
-
-    // Whether `id` uses the shared lead count ([ ]) and auto-rotation (T).
-    // The harmonograph has a single pen, and the pendulum fan's gravity
-    // points down, so App leaves those settings alone there.
-    static bool uses_leads(VisualShaderId id);
-    static bool uses_auto_rotate(VisualShaderId id);
-
-    // One line describing the controls as `id` uses them, for the console.
-    static std::string describe(VisualShaderId id, const GeometryControls& controls);
 
     // Palette colour for the backdrop halo.
     std::array<float, 3> accent(VisualShaderId id, const GeometryControls& controls) const;

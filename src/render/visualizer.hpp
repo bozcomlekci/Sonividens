@@ -30,6 +30,7 @@ enum class VisualShaderId {
     FourierEpicycles,
     Harmonograph,
     PendulumFan,
+    ReactionDiffusion,
     AudioSphereEarth
 };
 
@@ -62,8 +63,8 @@ struct VisualUniforms {
     std::array<float, 64> freq_history {};
     std::array<float, 64> phase_history {};
 
-    // Geometry controls (keys [ ] - = , . C T 0) for the attractor and math
-    // visuals; the other visuals ignore them.
+    // Live controls (keys [ ] - = , . C T 0) for the attractor, math and
+    // pattern visuals; render/live_controls.cpp says which use which keys.
     GeometryControls geometry {};
 };
 

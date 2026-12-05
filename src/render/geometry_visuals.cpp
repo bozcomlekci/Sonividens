@@ -5,8 +5,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <iomanip>
-#include <sstream>
 
 namespace sonividens::render {
 namespace {
@@ -181,30 +179,6 @@ bool GeometryVisuals::handles(VisualShaderId id) {
         case VisualShaderId::PendulumFan: return true;
         default:                          return attractor_kind(id).has_value();
     }
-}
-
-bool GeometryVisuals::uses_leads(VisualShaderId id) {
-    return id != VisualShaderId::Harmonograph;
-}
-
-bool GeometryVisuals::uses_auto_rotate(VisualShaderId id) {
-    return id != VisualShaderId::PendulumFan;
-}
-
-std::string GeometryVisuals::describe(VisualShaderId id, const GeometryControls& controls) {
-    std::ostringstream line;
-    line << std::fixed << std::setprecision(2);
-    if (id == VisualShaderId::FourierEpicycles) {
-        line << "circles " << EpicycleVisual::circle_count(controls) << " | ";
-    } else if (id == VisualShaderId::PendulumFan) {
-        line << "pendulums " << PendulumFanVisual::pendulum_count(controls) << " | ";
-    } else if (uses_leads(id)) {
-        line << "points " << lead_count(controls) << " | ";
-    }
-    line << "trails " << controls.trail_scale() << "x | speed " << controls.speed_scale() << "x | palette "
-         << control_palette(controls.palette).name;
-    if (uses_auto_rotate(id)) line << " | auto-rotate " << (controls.auto_rotate ? "on" : "off");
-    return line.str();
 }
 
 AttractorVisual& GeometryVisuals::attractor(AttractorKind kind) {

@@ -36,6 +36,19 @@ inline int lead_count(const GeometryControls& c) {
     return std::clamp(c.leads, GeometryControls::kMinLeads, GeometryControls::kMaxLeads);
 }
 
+// Overall loudness, weighted toward the low end.
+inline float loudness(const VisualUniforms& u) {
+    return std::clamp(0.5f * u.bass_energy + 0.3f * u.mid_energy + 0.2f * u.high_energy, 0.0f, 1.0f);
+}
+
+// A bass hit changes a visual's figure at most every kMinChange seconds;
+// without hits, the change comes after kIdleChange seconds anyway.
+inline constexpr float kMinChange  = 20.0f;
+inline constexpr float kIdleChange = 60.0f;
+// A bass hit: the bass rises this far above its recent troughs (see
+// HitDetector).
+inline constexpr float kHitMargin = 0.25f;
+
 // The five spectrum bands, cycled over palette slots.
 inline float band_for_slot(const VisualUniforms& u, int slot) {
     switch (slot % 5) {

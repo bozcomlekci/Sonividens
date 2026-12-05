@@ -239,3 +239,45 @@ A bass hit (`visual_util::HitDetector`) changes the figure, ratio or pendulum fa
 - [ ] Pendulum fan: the pendulums peel apart and flip over the top in loud passages, and a kick gathers them back together about every 20 s.
 - [ ] `[` / `]` change the circle and pendulum counts four at a time, and the console names them.
 - [ ] On the harmonograph, `[` / `]` log `harmonograph ignores [ ]`, and the attractors keep their point count. On the pendulum fan, `T` logs `pendulum_fan ignores T`.
+
+## Pattern visual: reaction–diffusion, on a new texture path (added 2026-12-05)
+
+`reaction_diffusion` follows `pendulum_fan` in the ←/→ cycle. It is Gray–Scott reaction–diffusion: the CPU steps the simulation, uploads it as a texture every frame, and a fragment shader lights it as glossy relief. The loudness picks the regime (spots when quiet, worms, coral in a full drop), the bass drives the growth and the outward flow, and bass hits seed new growth. It is the first visual on a new texture path, which the spectrum ridgeline will reuse.
+
+### Files added
+- `src/render/reaction_diffusion.{hpp,cpp}`: `GrayScott`, the simulation, portable. Iterations, advection (zoom and swirl), seeding, statistics and the byte conversion for the texture, plus `regime_rates()`, the spots → worms → coral path.
+- `src/render/field_texture.{hpp,cpp}`: `FieldTexture`, a one-channel 8-bit texture on unit 0, uploaded whole or row by row.
+- `src/render/field_visuals.{hpp,cpp}`: `FieldVisuals`, which creates the field visuals lazily, and `ReactionDiffusionVisual`, the audio mapping, step budget and uniforms.
+- `src/render/live_controls.{hpp,cpp}`: `control_use()` (which keys each visual uses, and what `[ ]` and `T` mean on it) and `describe_controls()` (the console line). They replace `GeometryVisuals::describe()`, `uses_leads()` and `uses_auto_rotate()`.
+- `assets/shaders/reaction_diffusion.frag`
+- `src/tests/pattern_visuals_test.cpp`
+- `docs/previews/reaction_diffusion.jpg`
+
+### Files updated
+- `src/render/visualizer.{hpp,cpp}`: the new id, between `pendulum_fan` and `audio_sphere_earth`.
+- `src/render/renderer.{hpp,cpp}`: loads the shader; for a field visual, prepares the texture and uniforms before the draw and unbinds the texture after it.
+- `src/app.cpp`: the controls go through `control_use()`, so `reaction_diffusion` takes `, .`, `C`, `T` (its swirl) and `0`, and ignores `[ ]` and `- =` with a console note. The console prefix is now `[controls]` instead of `[geometry]`.
+- `src/render/visual_util.hpp`: `loudness()`, and the hit and figure-change constants that the math visuals and the new visual share.
+- `src/render/gl.hpp`: `GL_CLAMP_TO_EDGE` and `GL_R8`.
+- `CMakeLists.txt` (new sources, `sonividens_pattern_visuals_test`), `README.md`, `SHADERS.md`, `CLAUDE.md`
+
+### Verification
+- `sonividens_pattern_visuals_test` passes (0.4 s), and so do the math visuals, attractor, FFT and analyzer tests.
+- The new test fails when the code is deliberately broken, in each of nine ways: no reaction term in A, absorbing edges, no flush, the turn or the zoom reversed, the regime path reversed, kill not removed, a seed that leaves A alone, column-major bytes.
+- On the synthetic 120 BPM track, the smoothed loudness runs from 0.08 in the breakdown to 0.31 in the drops, which sweeps the whole regime path. The hit detector fires on every kick in the drops.
+- Speed: B's decaying tail used to sink into denormal floats. Flushing it cut a frame's simulation from 4.1 to 1.5 ms at `-O2`. With the row update vectorized, it takes 0.7 ms at `-O3` (a CMake Release build with GCC), and the grow-in spreads about 80 ms of extra iterations over the first frames. An unoptimized build needs about 5 ms a frame, and the step budget caps it there.
+- It renders headlessly under Mesa with no GL errors:
+  - in every palette
+  - at speed ¼× and 4×
+  - with the swirl off
+  - with the background off: 40% of the pixels are exactly the colour key, with no fringe
+- The changed files pass the MinGW syntax check against the Windows headers. The two existing default-argument errors are patched out locally for that check, as before.
+- **Not yet done:** an MSVC build and a check on a real Windows GPU. `dist/` has **not** been rebuilt.
+
+### Manual smoke checklist
+- [ ] → from `pendulum_fan` shows `reaction_diffusion`: the pattern grows in from seeds within about a second, then flows outward and swirls.
+- [ ] Loud music grows branching coral; a breakdown breaks it into worms and spots within several seconds.
+- [ ] The rims flash on the beat, and kicks seed new growth.
+- [ ] `,` / `.` speed up and slow down the growth; `C` cycles the palettes; `T` stops the swirl; `[` / `]` log `reaction_diffusion ignores [ ]`.
+- [ ] `B` (background off) leaves only the pattern on the desktop.
+- [ ] Frame rate stays at 60 FPS on this visual.

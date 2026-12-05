@@ -168,16 +168,42 @@ A fan of double pendulums (two arms of length 1 and two bobs of mass 1, integrat
 - **Controls:** `[` / `]` change the number of pendulums four at a time (4 – 48, default 20). `T` is ignored, because gravity points down; dragging with the mouse still tilts the view.
 - **Tests:** energy conservation without the thermostat, the two normal modes (ω² = (2 ∓ √2) g with θ₂ = ±√2 θ₁), chaos versus calm, the kick, the thermostat, and resync.
 
+### Pattern visual: reaction_diffusion
+Gray–Scott reaction–diffusion: two chemicals, A and B, spread across a 256×144 grid. B feeds on A (A + 2B → 3B), fresh A is fed in at rate f, and B is removed at rate f + k. One iteration of Karl Sims' discrete form is
+
+```
+A += Da ∇²A − A B² + f (1 − A)        Da = 1
+B += Db ∇²B + A B² − (f + k) B        Db = 0.5
+```
+
+with a 3×3 Laplacian (centre −1, sides 0.2, corners 0.05) and closed edges. Depending on f and k, B settles into spots, worms or coral. The simulation runs on the CPU (`render/reaction_diffusion.cpp`), and `render/field_visuals.cpp` uploads B as a one-channel texture every frame. It is the first visual on this texture path.
+
+![Reaction-diffusion: coral in a drop, then worms breaking into spots when the music thins out](docs/previews/reaction_diffusion.jpg)
+
+- **Flow:** every frame the pattern is zoomed out slightly from the centre and turned (semi-Lagrangian, bilinear), so it keeps growing outward and never freezes into a still image. The swirl reverses now and then.
+- **Regimes:** the loudness, smoothed over a few seconds, sweeps the rates along `regime_rates(s)`, which runs from spots (s = 0, f = 0.030) through worms (s = 0.65) to coral (s = 1, f = 0.0545). The pattern needs seconds to reshape, so a drop visibly grows into coral and a breakdown breaks it back into worms and spots.
+- **Audio mapping:**
+  - loudness (slow) → the regime
+  - bass → growth speed and the outward flow
+  - mids → how fast the swirl turns
+  - bass hits → a seed of new growth (at most one every 0.3 s); the first hit once 20 s have passed (or 60 s without hits) also reverses the swirl and scatters eight seeds
+  - beat → rim glow and a slight push in
+  - highs → highlights on the crests
+- **Shading** (`reaction_diffusion.frag`): the texture is smoothed with a cubic B-spline (four bilinear taps), so the relief has no facets at the cell size. B is the height: its gradient gives a normal for diffuse and specular light from the upper left, so the worms read as glossy tubes. Ridges take the palette colour, the rims where they meet the valleys take its complement (gold on the native teal), and the valleys stay near-black with a halo that swells with the bass. With the background off, the valleys become the colour key, so only the pattern floats on the desktop.
+- **Start-up:** the pattern grows in from 40 seeds. Until it has had 1,600 iterations, each frame spends the rest of a 5 ms budget on extra ones, so it fills the screen within about a second without stalling a frame.
+- **Controls:** `,` / `.` speed up or slow down the growth and the flow, `C` changes the palette and `T` stops the swirl. It has no points or trails, so `[ ]` and `- =` are ignored.
+- **Tests** (`sonividens_pattern_visuals_test`): one iteration changes the total of A + B by exactly the feed minus the removal (so diffusion conserves it and the edges are closed), tiny B is flushed to zero, zoom and turn move the pattern outward and counter-clockwise, every corner of the clamp band stays bounded, the whole regime path stays alive, and spots and coral differ as they should (many small blobs against one labyrinth).
+
 ### Live controls
-The attractors and the math visuals share one set of keyboard controls (`GeometryControls` in `render/geometry_controls.hpp`), which App passes down in `VisualUniforms::geometry`:
+The attractors, the math visuals and the pattern visual share one set of keyboard controls (`GeometryControls` in `render/geometry_controls.hpp`), which App passes down in `VisualUniforms::geometry`. `control_use()` in `render/live_controls.cpp` lists the keys each visual uses:
 
 | Keys | Control | Range |
 |------|---------|-------|
-| `[` / `]` | moving points (leads) | 1 – 12, default 5. On the epicycles and the pendulum fan, four circles or pendulums per step (4 – 48); the harmonograph ignores them |
-| `-` / `=` | trail length | ¼× – 2× the visual's default, in √2 steps |
-| `,` / `.` | speed, on top of the audio drive | ¼× – 4×, in √2 steps |
+| `[` / `]` | moving points (leads) | 1 – 12, default 5. On the epicycles and the pendulum fan, four circles or pendulums per step (4 – 48); the harmonograph and `reaction_diffusion` ignore them |
+| `-` / `=` | trail length | ¼× – 2× the visual's default, in √2 steps; `reaction_diffusion` ignores them |
+| `,` / `.` | speed, on top of the audio drive | ¼× – 4×, in √2 steps. On `reaction_diffusion`, how fast the pattern grows and flows |
 | `C` | palette | native, rainbow, fire, ice, aurora, mono |
-| `T` | auto-rotation | on / off; mouse drag still works. The epicycles turn in their plane; the pendulum fan ignores it |
+| `T` | auto-rotation | on / off; mouse drag still works. The epicycles turn in their plane; the pendulum fan ignores it; `reaction_diffusion` stops its swirl |
 | `0` | reset | |
 
 All twelve attractor leads and all 48 pendulums are always integrated, so a new point or pendulum appears with its full trail; new epicycle circles grow in. Each trail ring holds the longest trail the controls allow, which `sonividens_attractor_test` checks for every attractor. The rainbow palette colours by the angle round the attractor's axis, so the colours stay attached to the shape as it turns: the two Lorenz wings get different colours, and the Aizawa sphere is wrapped in a colour wheel.

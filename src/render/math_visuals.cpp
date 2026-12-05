@@ -14,20 +14,14 @@ namespace {
 using visual_util::approach;
 using visual_util::band_for_slot;
 using visual_util::frame_dt;
+using visual_util::kHitMargin;
+using visual_util::kIdleChange;
+using visual_util::kMinChange;
 using visual_util::lead_count;
+using visual_util::loudness;
 
 constexpr float kTwoPi = 6.28318530717959f;
 constexpr float kFill  = 0.88f;  // on-screen radius of each visual's framing radius (unit sphere = 1)
-
-// A bass hit changes the figure (or gathers the pendulums) at most this
-// often; without hits it happens anyway after kIdleChange seconds.
-constexpr float kMinChange  = 20.0f;
-constexpr float kIdleChange = 60.0f;
-constexpr float kHitMargin  = 0.25f;  // a bass hit: the bass jumps this far above its troughs
-
-float loudness(const VisualUniforms& u) {
-    return std::clamp(0.5f * u.bass_energy + 0.3f * u.mid_energy + 0.2f * u.high_energy, 0.0f, 1.0f);
-}
 
 // The frame fields every math visual sets the same way.
 LineArtFrame base_frame(const VisualUniforms& u) {

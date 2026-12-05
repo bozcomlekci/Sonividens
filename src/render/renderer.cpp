@@ -107,6 +107,7 @@ bool VisualRenderer::init() {
     load_and_create(VisualShaderId::FourierEpicycles);
     load_and_create(VisualShaderId::Harmonograph);
     load_and_create(VisualShaderId::PendulumFan);
+    load_and_create(VisualShaderId::ReactionDiffusion);
     load_and_create(VisualShaderId::AudioSphereEarth);
 
     // Geometry visuals (attractors, ...) draw lines and points over their
@@ -207,6 +208,9 @@ void VisualRenderer::render(const VisualState& state, int width, int height) {
         const auto accent = geometry_.accent(it->first, state.uniforms.geometry);
         glUniform3f(glGetUniformLocation(prog, "u_accent"), accent[0], accent[1], accent[2]);
     }
+    // Field visuals step their simulation and bind it as a texture.
+    const bool field = FieldVisuals::handles(it->first);
+    if (field) field_.prepare(it->first, state.uniforms, prog);
 
     {
         const int loc = glGetUniformLocation(prog, "u_spectrum");
@@ -240,6 +244,7 @@ void VisualRenderer::render(const VisualState& state, int width, int height) {
 
     glBindVertexArray(vao_);
     glDrawArrays(GL_TRIANGLES, 0, 6);
+    if (field) FieldTexture::unbind();
 
     if (GeometryVisuals::handles(it->first) && geometry_.ready()) {
         geometry_.render(it->first, state.uniforms, width, height);

@@ -15,6 +15,7 @@
 #include <windows.h>
 
 #include "audio/fft.hpp"
+#include "render/live_controls.hpp"
 #include "render/visualizer.hpp"
 
 namespace sonividens {
@@ -266,32 +267,35 @@ void App::handle_geometry_keys_(render::VisualShaderId shader) {
     };
     // A key the current visual has no use for leaves the shared setting
     // alone, so it doesn't change later on another visual.
-    const bool  leads  = render::GeometryVisuals::uses_leads(shader);
-    const bool  rotate = render::GeometryVisuals::uses_auto_rotate(shader);
-    const char* unused = nullptr;
-    render::GeometryControls c = geometry_controls_;
+    const render::ControlUse use    = render::control_use(shader);
+    const char*              unused = nullptr;
+    render::GeometryControls c      = geometry_controls_;
     bool hit = false;
-    if (typed({L'['}))                { if (leads) c.fewer_leads(); else unused = "[ ]"; hit = true; }
-    if (typed({L']'}))                { if (leads) c.more_leads();  else unused = "[ ]"; hit = true; }
-    if (typed({L'-'}))                { c.shorter_trails();     hit = true; }
-    if (typed({L'=', L'+'}))          { c.longer_trails();      hit = true; }
-    if (typed({L',', L'<'}))          { c.slower();             hit = true; }
-    if (typed({L'.', L'>'}))          { c.faster();             hit = true; }
-    if (window_.was_key_pressed('C')) { c.next_palette();       hit = true; }
-    if (window_.was_key_pressed('T')) { if (rotate) c.toggle_auto_rotate(); else unused = "T"; hit = true; }
-    if (typed({L'0'}))                { c.reset();              hit = true; }
+    auto apply = [&](bool used, const char* keys, auto&& change) {
+        if (used) change(); else unused = keys;
+        hit = true;
+    };
+    if (typed({L'['}))                apply(use.count != nullptr, "[ ]", [&] { c.fewer_leads(); });
+    if (typed({L']'}))                apply(use.count != nullptr, "[ ]", [&] { c.more_leads(); });
+    if (typed({L'-'}))                apply(use.trails,  "- =", [&] { c.shorter_trails(); });
+    if (typed({L'=', L'+'}))          apply(use.trails,  "- =", [&] { c.longer_trails(); });
+    if (typed({L',', L'<'}))          apply(use.speed,   ", .", [&] { c.slower(); });
+    if (typed({L'.', L'>'}))          apply(use.speed,   ", .", [&] { c.faster(); });
+    if (window_.was_key_pressed('C')) apply(use.palette, "C",   [&] { c.next_palette(); });
+    if (window_.was_key_pressed('T')) apply(use.rotate != nullptr, "T", [&] { c.toggle_auto_rotate(); });
+    if (typed({L'0'}))                apply(true,        "0",   [&] { c.reset(); });
     if (!hit) return;
 
-    if (!render::GeometryVisuals::handles(shader)) {
-        std::cout << "[geometry] these keys control the attractor and math visuals\n";
+    if (!use.any()) {
+        std::cout << "[controls] these keys control the attractor, math and pattern visuals\n";
         return;
     }
     if (unused) {
-        std::cout << "[geometry] " << render::VisualizerDirector::shader_name(shader) << " ignores " << unused
+        std::cout << "[controls] " << render::VisualizerDirector::shader_name(shader) << " ignores " << unused
                   << '\n';
     }
     geometry_controls_ = c;
-    std::cout << "[geometry] " << render::GeometryVisuals::describe(shader, c) << '\n';
+    std::cout << "[controls] " << render::describe_controls(shader, c) << '\n';
 }
 
 } // namespace sonividens

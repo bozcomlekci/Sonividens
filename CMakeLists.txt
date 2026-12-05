@@ -25,6 +25,10 @@ add_executable(sonividens
   src/render/line_art.cpp
   src/render/math_visuals.cpp
   src/render/geometry_visuals.cpp
+  src/render/live_controls.cpp
+  src/render/reaction_diffusion.cpp
+  src/render/field_texture.cpp
+  src/render/field_visuals.cpp
   src/core/scheduler.cpp
   src/game/command.cpp
   src/game/scoring.cpp
@@ -75,16 +79,24 @@ if (SONIVIDENS_BUILD_TESTS)
   )
   target_include_directories(sonividens_math_visuals_test PRIVATE src)
 
+  add_executable(sonividens_pattern_visuals_test
+    src/tests/pattern_visuals_test.cpp
+    src/render/reaction_diffusion.cpp
+  )
+  target_include_directories(sonividens_pattern_visuals_test PRIVATE src)
+
   if (MSVC)
     target_compile_options(sonividens_fft_test      PRIVATE /W4 /permissive-)
     target_compile_options(sonividens_analyzer_test PRIVATE /W4 /permissive-)
     target_compile_options(sonividens_attractor_test PRIVATE /W4 /permissive-)
     target_compile_options(sonividens_math_visuals_test PRIVATE /W4 /permissive-)
+    target_compile_options(sonividens_pattern_visuals_test PRIVATE /W4 /permissive-)
   else()
     target_compile_options(sonividens_fft_test      PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(sonividens_analyzer_test PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(sonividens_attractor_test PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(sonividens_math_visuals_test PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(sonividens_pattern_visuals_test PRIVATE -Wall -Wextra -Wpedantic)
   endif()
 endif()
 
