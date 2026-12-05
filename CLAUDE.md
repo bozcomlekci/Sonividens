@@ -20,6 +20,7 @@ g++ -std=c++20 -Wall -Wextra -Wpedantic -Isrc \
   src/game/command.cpp src/game/scoring.cpp \
   src/render/visualizer.cpp src/render/gl.cpp \
   src/render/window.cpp src/render/renderer.cpp \
+  src/render/attractors.cpp src/render/line_art.cpp src/render/geometry_visuals.cpp \
   -lopengl32 -luser32 -lgdi32 -o sonividens
 ```
 
@@ -67,9 +68,15 @@ to be plumbed into a separate "rhythm" mode later.
 
 All four shaders (`pixel_mosaic`, `aurora_ribbon`, `bloom_tunnel`, `crt_scope`) share the same uniform set: `u_resolution`, `u_time`, `u_beatPulse`, `u_bassEnergy`, `u_midEnergy`, `u_highEnergy`, `u_onsetStrength`, `u_pixelSize`, `u_warpAmount`, `u_bloomAmount`, `u_hueShift`, `u_vignette`. Section type drives shader selection and default parameter ranges.
 
+### Geometry visuals (line-art pass)
+
+Some visuals are not just a fullscreen fragment shader. For any id where `GeometryVisuals::handles(id)` is true, `VisualRenderer` draws the shared backdrop (`line_art_backdrop.frag`, tinted through `u_accent`). It then calls `GeometryVisuals::render`, which steps that visual's simulation and draws lines and point sprites through `LineArtRenderer` (`render/line_art.cpp`, `line_art.vert/.frag`, dynamic VBO, additive blending). Each visual is created lazily the first time it is shown, and only advances while on screen.
+
+Strange attractors are data: an `AttractorSpec` in `render/attractors.cpp` holds the equations, the music-modulated parameter's chaotic band, framing, the boundary plane for sparks, and the hue. `AttractorSystem` integrates any spec with RK4. Keep each parameter band chaotic: Halvorsen with `a ≳ 1.65` is periodic, not chaotic. `sonividens_attractor_test` measures the Lyapunov exponent across every band, and a new kind needs an entry in its `kExpect` table.
+
 ## Linux
 
-The CMakeLists.txt links `GL` and `X11` on Linux, but `render/gl.hpp` uses `WINAPI` in function-pointer typedefs outside the `#ifdef _WIN32` block. Linux compilation of the render layer will fail until those typedefs are guarded or replaced with `APIENTRY`/empty calling convention. The non-render modules (`core/`, `audio/`, `game/`) are portable.
+The CMakeLists.txt links `GL` and `X11` on Linux. `render/gl.hpp` uses `SONIVIDENS_GL_APIENTRY`, which is `WINAPI` on Windows and empty elsewhere, and `gl.cpp` loads through `glXGetProcAddressARB` off Windows. So everything in `render/` except `window.cpp` compiles on Linux, and can be driven headlessly with Mesa EGL (`EGL_PLATFORM=surfaceless`). The non-render modules (`core/`, `audio/`, `game/`) are portable.
 
 ## Demo feature file format
 

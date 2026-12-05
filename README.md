@@ -87,7 +87,8 @@ sources live in `assets/shaders/`.
 | 8 | `plasma_field`            | Seven-sine interference field — frequencies modulated by every band so each kick/hat/vocal moves the pattern |
 | 9 | `mandelbrot_2d`           | Audio-driven Mandelbrot set — dynamic zoom driven by bass, center-point exploration, and energy-reactive coloring |
 | 10| `mandelbrot_3d`           | Raymarched Mandelbulb fractal — reactive power (shaping) by bass, rotation by mouse/time, and mid-energy glow |
-| 11| `audio_sphere_earth`       | Realistic earth: continent bitmap, biome shading, polar caps, cloud cover with shadows, off-axis sun, Rayleigh-blue atmosphere ring, terminator sunset band, night-side city lights |
+| 11| `halvorsen_attractor`     | Halvorsen strange attractor ([after Mathelirium's *Music of Mathematics* ep. 3](https://x.com/mathelirium/status/2117513101905994233)) — five RK4-integrated points trace glowing trails over a 4,000-particle dust sheet; bass/onsets speed up the flow, mids reshape it, each point's brightness follows one spectrum band, and sparks flare when a point crosses the boundary plane. Mouse-rotatable |
+| 12| `audio_sphere_earth`       | Realistic earth: continent bitmap, biome shading, polar caps, cloud cover with shadows, off-axis sun, Rayleigh-blue atmosphere ring, terminator sunset band, night-side city lights |
 
 ## Live audio mode
 
@@ -112,16 +113,16 @@ While the window is focused:
 
 | Mouse | Action |
 |-------|--------|
-| Left-drag (main canvas) | Rotate the audio sphere or 3D fractal (yaw + pitch, with momentum on release) |
+| Left-drag (main canvas) | Rotate the audio sphere, 3D fractal, or attractor (yaw + pitch, with momentum on release) |
 | Right-drag              | Same as left-drag — useful when the cursor is near the top strip |
 | Drag the top 22 px strip (borderless mode) | Move the window |
 | Hover top-right corner  | Reveals the close button — click to exit |
 | Resize the edges        | Resize the window (12 px hit zones at the borders / corners) |
 
 The background-toggle (`B`) is wired in `audio_sphere_transparent`,
-`audio_sphere_earth`, `crt_scope`, `spectrum_bars`, `mandelbrot_2d`, and
-`mandelbrot_3d` — shaders without a clean foreground/background split ignore
-it.
+`audio_sphere_earth`, `crt_scope`, `spectrum_bars`, `mandelbrot_2d`,
+`mandelbrot_3d`, and the geometry visuals (`halvorsen_attractor`) — shaders
+without a clean foreground/background split ignore it.
 
 Supported audio formats: 32-bit float (Windows default mix format) and
 16-bit PCM. Other formats (24-bit packed, etc.) currently produce silence;

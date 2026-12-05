@@ -1,5 +1,9 @@
 #include "render/gl.hpp"
 
+#ifndef _WIN32
+#include <GL/glx.h>
+#endif
+
 namespace sonividens::render::gl {
 
 PFNGLCREATEPROGRAMPROC glCreateProgram = nullptr;
@@ -24,7 +28,10 @@ PFNGLGETUNIFORMLOCATIONPROC glGetUniformLocation = nullptr;
 PFNGLUNIFORM1FPROC glUniform1f = nullptr;
 PFNGLUNIFORM2FPROC glUniform2f = nullptr;
 PFNGLUNIFORM1FVPROC glUniform1fv = nullptr;
+PFNGLUNIFORM3FPROC glUniform3f = nullptr;
+PFNGLUNIFORMMATRIX3FVPROC glUniformMatrix3fv = nullptr;
 
+#ifdef _WIN32
 template <typename T>
 T load_gl_func(const char* name) {
     void* p = (void*)wglGetProcAddress(name);
@@ -34,6 +41,14 @@ T load_gl_func(const char* name) {
     }
     return (T)p;
 }
+#else
+// Off Windows the render layer is only driven headlessly (tests/previews);
+// GLX's loader also resolves entry points for EGL contexts under glvnd.
+template <typename T>
+T load_gl_func(const char* name) {
+    return reinterpret_cast<T>(glXGetProcAddressARB(reinterpret_cast<const GLubyte*>(name)));
+}
+#endif
 
 bool init_gl_functions() {
     glCreateProgram = load_gl_func<PFNGLCREATEPROGRAMPROC>("glCreateProgram");
@@ -58,6 +73,8 @@ bool init_gl_functions() {
     glUniform1f = load_gl_func<PFNGLUNIFORM1FPROC>("glUniform1f");
     glUniform2f = load_gl_func<PFNGLUNIFORM2FPROC>("glUniform2f");
     glUniform1fv = load_gl_func<PFNGLUNIFORM1FVPROC>("glUniform1fv");
+    glUniform3f = load_gl_func<PFNGLUNIFORM3FPROC>("glUniform3f");
+    glUniformMatrix3fv = load_gl_func<PFNGLUNIFORMMATRIX3FVPROC>("glUniformMatrix3fv");
 
     return glCreateProgram != nullptr;
 }

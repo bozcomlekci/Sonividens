@@ -1,0 +1,76 @@
+#pragma once
+
+#include "render/attractors.hpp"
+#include "render/line_art.hpp"
+#include "render/visualizer.hpp"
+
+#include <array>
+#include <memory>
+#include <optional>
+#include <vector>
+
+namespace sonividens::render {
+
+// One strange-attractor visual: the simulation plus its audio mapping.
+//   bass + onsets -> integration speed (the points rush on loud passages)
+//   mids          -> the spec's parameter, swept inside its chaotic band
+//   beat          -> head size and trail glow
+//   onset + highs -> spark strength
+//   sub-bass, bass, low-mid, mid, presence/high -> brightness of leads
+//                    0..4 (repeating for further leads)
+class AttractorVisual {
+public:
+    explicit AttractorVisual(AttractorKind kind);
+
+    // Advances the simulation to `u.time_seconds` and draws over the
+    // current framebuffer. Time spent on other visuals is skipped, not
+    // fast-forwarded.
+    void render(const VisualUniforms& u, LineArtRenderer& art, int width, int height);
+
+    LinePalette palette() const;
+    const AttractorSystem& system() const { return system_; }
+
+private:
+    void update(const VisualUniforms& u);
+    void build(const VisualUniforms& u);
+
+    AttractorSystem         system_;
+    std::vector<LineVertex> vertices_;
+    std::vector<LineBatch>  batches_;
+
+    bool   has_time_  = false;
+    double last_time_ = 0.0;
+    float  speed_     = 0.0f;
+    float  mid_slow_  = 0.0f;
+    float  auto_yaw_  = 0.0f;
+    std::array<float, AttractorSystem::kMaxLeads> lead_energy_ {};
+};
+
+// Owns the shared line-art renderer and every geometry visual (created
+// lazily, the first time each is shown).
+class GeometryVisuals {
+public:
+    GeometryVisuals();
+    ~GeometryVisuals();
+    GeometryVisuals(const GeometryVisuals&)            = delete;
+    GeometryVisuals& operator=(const GeometryVisuals&) = delete;
+
+    bool init(unsigned int line_art_program);
+    bool ready() const { return art_.ready(); }
+
+    static bool handles(VisualShaderId id);
+
+    // Palette colour for the backdrop halo.
+    std::array<float, 3> accent(VisualShaderId id) const;
+
+    void render(VisualShaderId id, const VisualUniforms& u, int width, int height);
+
+private:
+    static std::optional<AttractorKind> attractor_kind(VisualShaderId id);
+    AttractorVisual& attractor(AttractorKind kind);
+
+    LineArtRenderer art_;
+    std::array<std::unique_ptr<AttractorVisual>, kAttractorKindCount> attractors_;
+};
+
+} // namespace sonividens::render

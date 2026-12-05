@@ -15,6 +15,28 @@ void main() {
 }
 )";
 
+namespace {
+
+// Reads a text asset, searching the working directory and a few parents so
+// the app runs from both the repo root and build/ subdirectories.
+bool read_asset(const std::string& rel_path, std::string& text, std::string& found_path) {
+    const char* prefixes[] = { "", "../", "../../", "../../../" };
+    for (const char* prefix : prefixes) {
+        std::string try_path = std::string(prefix) + rel_path;
+        std::ifstream file(try_path);
+        if (file.is_open()) {
+            std::stringstream ss;
+            ss << file.rdbuf();
+            text       = ss.str();
+            found_path = try_path;
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
 VisualRenderer::VisualRenderer() {}
 
 VisualRenderer::~VisualRenderer() {
@@ -51,31 +73,14 @@ bool VisualRenderer::init() {
     auto load_and_create = [&](VisualShaderId id) {
         std::string name(VisualizerDirector::shader_name(id));
         std::string rel_path(VisualizerDirector::shader_path(id));
-        
-        // Search for assets folder in current and parent directories
-        std::string path = rel_path;
-        std::ifstream file;
-        
-        const char* prefixes[] = { "", "../", "../../", "../../../" };
-        bool found = false;
-        for (const char* prefix : prefixes) {
-            std::string try_path = std::string(prefix) + rel_path;
-            file.open(try_path);
-            if (file.is_open()) {
-                path = try_path;
-                found = true;
-                break;
-            }
-        }
-
-        if (!found) {
+        std::string path;
+        std::string source;
+        if (!read_asset(rel_path, source, path)) {
             std::cerr << "[shader] failed to find: " << rel_path << " (tried multiple parent dirs)" << std::endl;
             return;
         }
 
-        std::stringstream ss;
-        ss << file.rdbuf();
-        unsigned int prog = create_program(VERTEX_SHADER_SOURCE, ss.str());
+        unsigned int prog = create_program(VERTEX_SHADER_SOURCE, source);
         if (prog != 0) {
             shader_programs_[id] = prog;
             std::cout << "[shader] loaded: " << name << " from " << path << std::endl;
@@ -94,7 +99,21 @@ bool VisualRenderer::init() {
     load_and_create(VisualShaderId::PlasmaField);
     load_and_create(VisualShaderId::Mandelbrot2D);
     load_and_create(VisualShaderId::Mandelbrot3D);
+    load_and_create(VisualShaderId::HalvorsenAttractor);
     load_and_create(VisualShaderId::AudioSphereEarth);
+
+    // Geometry visuals (attractors, ...) draw lines and points over their
+    // backdrop with one shared program.
+    {
+        std::string vs, fs, vs_path, fs_path;
+        if (read_asset("assets/shaders/line_art.vert", vs, vs_path) &&
+            read_asset("assets/shaders/line_art.frag", fs, fs_path) &&
+            geometry_.init(create_program(vs, fs))) {
+            std::cout << "[shader] loaded: line_art from " << vs_path << std::endl;
+        } else {
+            std::cerr << "[shader] failed to build: line_art (geometry visuals will show their backdrop only)" << std::endl;
+        }
+    }
 
     if (shader_programs_.empty()) {
         std::cerr << "[renderer] error: NO shaders were successfully loaded. Application cannot render." << std::endl;
@@ -177,6 +196,10 @@ void VisualRenderer::render(const VisualState& state, int width, int height) {
     set_float("u_rotYaw",       state.uniforms.rot_yaw);
     set_float("u_rotPitch",     state.uniforms.rot_pitch);
     set_float("u_showBackground", state.uniforms.show_background);
+    if (GeometryVisuals::handles(it->first)) {
+        const auto accent = geometry_.accent(it->first);
+        glUniform3f(glGetUniformLocation(prog, "u_accent"), accent[0], accent[1], accent[2]);
+    }
 
     {
         const int loc = glGetUniformLocation(prog, "u_spectrum");
@@ -210,6 +233,10 @@ void VisualRenderer::render(const VisualState& state, int width, int height) {
 
     glBindVertexArray(vao_);
     glDrawArrays(GL_TRIANGLES, 0, 6);
+
+    if (GeometryVisuals::handles(it->first) && geometry_.ready()) {
+        geometry_.render(it->first, state.uniforms, width, height);
+    }
 
     // Render Overlay (Exit Button)
     if (state.uniforms.exit_button_alpha > 0.01f && exit_button_program_ != 0) {

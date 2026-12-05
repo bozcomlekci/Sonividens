@@ -18,6 +18,9 @@ add_executable(sonividens
   src/render/gl.cpp
   src/render/window.cpp
   src/render/renderer.cpp
+  src/render/attractors.cpp
+  src/render/line_art.cpp
+  src/render/geometry_visuals.cpp
   src/core/scheduler.cpp
   src/game/command.cpp
   src/game/scoring.cpp
@@ -54,12 +57,20 @@ if (SONIVIDENS_BUILD_TESTS)
   )
   target_include_directories(sonividens_analyzer_test PRIVATE src)
 
+  add_executable(sonividens_attractor_test
+    src/tests/attractor_test.cpp
+    src/render/attractors.cpp
+  )
+  target_include_directories(sonividens_attractor_test PRIVATE src)
+
   if (MSVC)
     target_compile_options(sonividens_fft_test      PRIVATE /W4 /permissive-)
     target_compile_options(sonividens_analyzer_test PRIVATE /W4 /permissive-)
+    target_compile_options(sonividens_attractor_test PRIVATE /W4 /permissive-)
   else()
     target_compile_options(sonividens_fft_test      PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(sonividens_analyzer_test PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(sonividens_attractor_test PRIVATE -Wall -Wextra -Wpedantic)
   endif()
 endif()
 

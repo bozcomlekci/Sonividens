@@ -3,10 +3,13 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <GL/gl.h>
+#define SONIVIDENS_GL_APIENTRY WINAPI
 #else
 #include <GL/gl.h>
+#define SONIVIDENS_GL_APIENTRY
 #endif
 
+#include <cstddef>
 #include <cstdint>
 
 namespace sonividens::render::gl {
@@ -24,30 +27,35 @@ typedef ptrdiff_t GLsizeiptr;
 #define GL_INFO_LOG_LENGTH                0x8B84
 #define GL_ARRAY_BUFFER                   0x8892
 #define GL_STATIC_DRAW                    0x88E4
+#define GL_DYNAMIC_DRAW                   0x88E8
+#define GL_PROGRAM_POINT_SIZE             0x8642
+#define GL_POINT_SPRITE                   0x8861
 
 // Function pointer types
-typedef GLuint (WINAPI * PFNGLCREATEPROGRAMPROC) (void);
-typedef GLuint (WINAPI * PFNGLCREATESHADERPROC) (GLenum type);
-typedef void (WINAPI * PFNGLSHADERSOURCEPROC) (GLuint shader, GLsizei count, const GLchar* const* string, const GLint* length);
-typedef void (WINAPI * PFNGLCOMPILESHADERPROC) (GLuint shader);
-typedef void (WINAPI * PFNGLGETSHADERIVPROC) (GLuint shader, GLenum pname, GLint* params);
-typedef void (WINAPI * PFNGLGETSHADERINFOLOGPROC) (GLuint shader, GLsizei bufSize, GLsizei* length, GLchar* infoLog);
-typedef void (WINAPI * PFNGLATTACHSHADERPROC) (GLuint program, GLuint shader);
-typedef void (WINAPI * PFNGLLINKPROGRAMPROC) (GLuint program);
-typedef void (WINAPI * PFNGLGETPROGRAMIVPROC) (GLuint program, GLenum pname, GLint* params);
-typedef void (WINAPI * PFNGLGETPROGRAMINFOLOGPROC) (GLuint program, GLsizei bufSize, GLsizei* length, GLchar* infoLog);
-typedef void (WINAPI * PFNGLUSEPROGRAMPROC) (GLuint program);
-typedef void (WINAPI * PFNGLGENVERTEXARRAYSPROC) (GLsizei n, GLuint* arrays);
-typedef void (WINAPI * PFNGLBINDVERTEXARRAYPROC) (GLuint array);
-typedef void (WINAPI * PFNGLGENBUFFERSPROC) (GLsizei n, GLuint* buffers);
-typedef void (WINAPI * PFNGLBINDBUFFERPROC) (GLenum target, GLuint buffer);
-typedef void (WINAPI * PFNGLBUFFERDATAPROC) (GLenum target, GLsizeiptr size, const void* data, GLenum usage);
-typedef void (WINAPI * PFNGLVERTEXATTRIBPOINTERPROC) (GLuint index, GLint size, GLenum type, GLboolean normalized, GLsizei stride, const void* pointer);
-typedef void (WINAPI * PFNGLENABLEVERTEXATTRIBARRAYPROC) (GLuint index);
-typedef GLint (WINAPI * PFNGLGETUNIFORMLOCATIONPROC) (GLuint program, const GLchar* name);
-typedef void (WINAPI * PFNGLUNIFORM1FPROC) (GLint location, GLfloat v0);
-typedef void (WINAPI * PFNGLUNIFORM2FPROC) (GLint location, GLfloat v0, GLfloat v1);
-typedef void (WINAPI * PFNGLUNIFORM1FVPROC) (GLint location, GLsizei count, const GLfloat* value);
+typedef GLuint (SONIVIDENS_GL_APIENTRY * PFNGLCREATEPROGRAMPROC) (void);
+typedef GLuint (SONIVIDENS_GL_APIENTRY * PFNGLCREATESHADERPROC) (GLenum type);
+typedef void (SONIVIDENS_GL_APIENTRY * PFNGLSHADERSOURCEPROC) (GLuint shader, GLsizei count, const GLchar* const* string, const GLint* length);
+typedef void (SONIVIDENS_GL_APIENTRY * PFNGLCOMPILESHADERPROC) (GLuint shader);
+typedef void (SONIVIDENS_GL_APIENTRY * PFNGLGETSHADERIVPROC) (GLuint shader, GLenum pname, GLint* params);
+typedef void (SONIVIDENS_GL_APIENTRY * PFNGLGETSHADERINFOLOGPROC) (GLuint shader, GLsizei bufSize, GLsizei* length, GLchar* infoLog);
+typedef void (SONIVIDENS_GL_APIENTRY * PFNGLATTACHSHADERPROC) (GLuint program, GLuint shader);
+typedef void (SONIVIDENS_GL_APIENTRY * PFNGLLINKPROGRAMPROC) (GLuint program);
+typedef void (SONIVIDENS_GL_APIENTRY * PFNGLGETPROGRAMIVPROC) (GLuint program, GLenum pname, GLint* params);
+typedef void (SONIVIDENS_GL_APIENTRY * PFNGLGETPROGRAMINFOLOGPROC) (GLuint program, GLsizei bufSize, GLsizei* length, GLchar* infoLog);
+typedef void (SONIVIDENS_GL_APIENTRY * PFNGLUSEPROGRAMPROC) (GLuint program);
+typedef void (SONIVIDENS_GL_APIENTRY * PFNGLGENVERTEXARRAYSPROC) (GLsizei n, GLuint* arrays);
+typedef void (SONIVIDENS_GL_APIENTRY * PFNGLBINDVERTEXARRAYPROC) (GLuint array);
+typedef void (SONIVIDENS_GL_APIENTRY * PFNGLGENBUFFERSPROC) (GLsizei n, GLuint* buffers);
+typedef void (SONIVIDENS_GL_APIENTRY * PFNGLBINDBUFFERPROC) (GLenum target, GLuint buffer);
+typedef void (SONIVIDENS_GL_APIENTRY * PFNGLBUFFERDATAPROC) (GLenum target, GLsizeiptr size, const void* data, GLenum usage);
+typedef void (SONIVIDENS_GL_APIENTRY * PFNGLVERTEXATTRIBPOINTERPROC) (GLuint index, GLint size, GLenum type, GLboolean normalized, GLsizei stride, const void* pointer);
+typedef void (SONIVIDENS_GL_APIENTRY * PFNGLENABLEVERTEXATTRIBARRAYPROC) (GLuint index);
+typedef GLint (SONIVIDENS_GL_APIENTRY * PFNGLGETUNIFORMLOCATIONPROC) (GLuint program, const GLchar* name);
+typedef void (SONIVIDENS_GL_APIENTRY * PFNGLUNIFORM1FPROC) (GLint location, GLfloat v0);
+typedef void (SONIVIDENS_GL_APIENTRY * PFNGLUNIFORM2FPROC) (GLint location, GLfloat v0, GLfloat v1);
+typedef void (SONIVIDENS_GL_APIENTRY * PFNGLUNIFORM1FVPROC) (GLint location, GLsizei count, const GLfloat* value);
+typedef void (SONIVIDENS_GL_APIENTRY * PFNGLUNIFORM3FPROC) (GLint location, GLfloat v0, GLfloat v1, GLfloat v2);
+typedef void (SONIVIDENS_GL_APIENTRY * PFNGLUNIFORMMATRIX3FVPROC) (GLint location, GLsizei count, GLboolean transpose, const GLfloat* value);
 
 // Function pointers
 extern PFNGLCREATEPROGRAMPROC glCreateProgram;
@@ -72,6 +80,8 @@ extern PFNGLGETUNIFORMLOCATIONPROC glGetUniformLocation;
 extern PFNGLUNIFORM1FPROC glUniform1f;
 extern PFNGLUNIFORM2FPROC glUniform2f;
 extern PFNGLUNIFORM1FVPROC glUniform1fv;
+extern PFNGLUNIFORM3FPROC glUniform3f;
+extern PFNGLUNIFORMMATRIX3FVPROC glUniformMatrix3fv;
 
 bool init_gl_functions();
 

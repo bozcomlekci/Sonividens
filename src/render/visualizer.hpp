@@ -21,6 +21,7 @@ enum class VisualShaderId {
     PlasmaField,
     Mandelbrot2D,
     Mandelbrot3D,
+    HalvorsenAttractor,
     AudioSphereEarth
 };
 
