@@ -3,6 +3,7 @@
 // u_mode: 0 = trails (line strips, faded by age)   1 = dust streaks (lines)
 //         2 = heads (points)                       3 = sparks (points)
 //         4 = dust dots (points, no sprite mask)   5 = guides (faint lines)
+//         6 = seeds (points: filled discs, lit like beads)
 in float v_age;
 in float v_lead;
 in float v_intensity;
@@ -73,6 +74,14 @@ void main() {
             float core = exp(-r * r * 9.0);
             float halo = exp(-r * r * 2.5) * 0.35;
             col = mix(lead_colour(v_lead, 0.0), vec3(1.0), core) * (core + halo);
+            col *= v_intensity * energy;
+        } else if (mode == 6) {
+            // A bead lit from the upper left (gl_PointCoord's y points
+            // down): brightest off centre, paler at the highlight, with a
+            // soft rim so packed seeds stay apart.
+            float rim   = smoothstep(1.0, 0.72, r);
+            float light = clamp(1.0 - length(d - vec2(-0.3, -0.3)) * 0.75, 0.0, 1.0);
+            col = lead_colour(v_lead, 0.35 * light * light) * rim * (0.35 + 0.65 * light);
             col *= v_intensity * energy;
         } else {
             // Expanding ring + quick flash at the emission point.

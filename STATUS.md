@@ -319,3 +319,84 @@ A bass hit (`visual_util::HitDetector`) changes the figure, ratio or pendulum fa
 - [ ] `-` / `=` change the number of lines (the console shows `lines N`); `,` / `.` the scroll speed; `C` cycles the palettes; `[` / `]` log `spectrum_ridgeline ignores [ ]`.
 - [ ] `B` (background off) leaves only the lines on the desktop, with nearer ridges still hiding the ones behind.
 - [ ] Frame rate stays at 60 FPS on this visual, at 128 lines too.
+
+## Math visuals: Chladni plate and phyllotaxis (added 2026-12-05)
+
+`chladni_plate` and `phyllotaxis` follow `pendulum_fan` in the ←/→ cycle, ahead of `reaction_diffusion`. Both are geometry visuals on the line-art pass, and both simulations are portable C++.
+- `chladni_plate`: golden sand on a vibrating square plate gathers along the nodal lines of one of 33 modes. The brightness of the music (its spectral centroid) picks the mode. A bass hit, at most every 10 s, glides the lines into a new figure, and loudness, beats and highs shake the sand.
+- `phyllotaxis`: a growing sunflower head on Vogel's model, coloured by spiral. The bass grows it, the mids twist it into arms, and the spectrum lights it from the core out to the rim. A bass hit, at most every 20 s, gives the newborn seeds another noble angle, so a new spiral pattern grows out from the centre.
+
+### Files added
+- `src/render/chladni.{hpp,cpp}`: `ChladniPlate`, portable. It holds:
+  - the 33 modes
+  - the displacement and its gradient, with the harmonics from a Chebyshev recurrence
+  - the glide between modes
+  - the sand: random hops scaled by the plate's motion, plus a capped drift toward the nodes
+- `src/render/phyllotaxis.{hpp,cpp}`: `Phyllotaxis`, portable. It holds:
+  - the noble angles and their spiral counts
+  - the spiral ranks used for colour
+  - the growing head: a ring of birth angles and families
+- `docs/previews/chladni_plate.jpg`, `docs/previews/phyllotaxis.jpg`
+
+### Files updated
+- `src/render/math_visuals.{hpp,cpp}`: `ChladniVisual` and `PhyllotaxisVisual`, with the audio mapping and the geometry.
+- `src/render/line_art.hpp`, `assets/shaders/line_art.frag`: a new draw mode, `LineMode::Seed`, a filled disc lit like a bead.
+- `src/render/geometry_visuals.{hpp,cpp}`: create, tint and draw the two visuals.
+- `src/render/visualizer.{hpp,cpp}`: the new ids, between `pendulum_fan` and `reaction_diffusion`.
+- `src/render/renderer.cpp`: loads the backdrop for both.
+- `src/render/live_controls.cpp`:
+  - `[ ]` step 2,000 grains (2,000 – 24,000) or 250 seeds (250 – 3,000), and the console shows `grains N` or `seeds N`.
+  - Both visuals ignore `- =`.
+  - `T` spins the phyllotaxis; the Chladni plate ignores it.
+- `src/tests/math_visuals_test.cpp`: 14 new tests.
+- `CMakeLists.txt` (the new sources in the app and in `sonividens_math_visuals_test`), `README.md`, `SHADERS.md`, `CLAUDE.md`
+
+### Verification
+- `sonividens_math_visuals_test` passes, and so do the pattern visuals, attractor, FFT and analyzer tests.
+- The new tests fail when the code is deliberately broken, in each of eighteen ways:
+  - Chladni (9):
+    - the sine recurrence's sign
+    - the chain rule's ½ lost
+    - the pair's sign flipped
+    - no drift cap
+    - drift away from the nodes
+    - hops that ignore the plate's motion
+    - no glide
+    - a glide that never advances
+    - new grains never placed
+  - Phyllotaxis (9):
+    - the wrong noble angles
+    - the wrong spiral counts
+    - `spirals_near` not picking the nearest count
+    - unordered ranks
+    - a new family that reaches the old seeds
+    - a long gap that loses the angle
+    - a radius linear in age
+    - a twist not scaled by age
+    - the angle stored after the step
+- With the drift uncapped (plain `kDrift · h`), 53 and 16 grains jump across a nodal line on the two finest modes of a still plate.
+- On the test track the spectral centroid runs from 0.15 to 0.63 (median 0.31), so the mapping from [0.15, 0.50] reaches every mode.
+- Speed, for the sand of one frame at 60 FPS:
+  - 10,000 grains (the default): 0.8 ms at `-O2`, 2.5 ms unoptimized
+  - 24,000 grains: 2.2 ms at `-O2`, 6.3 ms unoptimized
+  - a glide adds about 10%
+  - the phyllotaxis head costs under 0.1 ms
+- Both render headlessly under Mesa with no GL errors:
+  - in the native and rainbow palettes, plus ice (Chladni) and fire (phyllotaxis)
+  - with the fewest and the most grains and seeds
+  - with the background off: 91% (Chladni) and 75% (phyllotaxis) of the pixels are exactly the colour key
+- In a 50 s render of the test track, the plate showed five different figures in six sampled frames and was caught mid-glide in the sixth. The phyllotaxis grew new arrangements out from the centre after bass hits.
+- The changed files pass the MinGW syntax check against the Windows headers, with the two existing default-argument errors patched out locally, as before. `src/main.cpp`'s `_declspec` still fails that check, unchanged since v1.
+- **Not yet done:** an MSVC build and a check on a real Windows GPU. `dist/` has **not** been rebuilt.
+
+### Manual smoke checklist
+- [ ] → from `pendulum_fan` shows `chladni_plate`: the sand settles into a figure within a couple of seconds.
+- [ ] A kick, once a figure has shown for 10 s, glides the lines into a new figure, and the sand follows them.
+- [ ] Bright music (cymbals, vocals) picks finer figures, and bass-heavy passages coarser ones.
+- [ ] Beats throw the sand off the lines for a moment.
+- [ ] `[` / `]` change the sand by 2,000 grains (the console shows `grains N`); `-` / `=` and `T` log that the visual ignores them.
+- [ ] → again shows `phyllotaxis`: an even golden sunflower growing from the centre.
+- [ ] The mids twist it into arms and the bass speeds up its growth. A kick, once 20 s have passed, grows a new spiral pattern out from the centre.
+- [ ] `[` / `]` change the seeds by 250; `T` stops the spin.
+- [ ] `B` (background off) leaves only the sand or the seeds on the desktop.
+- [ ] Frame rate stays at 60 FPS on both, at 24,000 grains too.

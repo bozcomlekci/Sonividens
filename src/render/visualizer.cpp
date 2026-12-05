@@ -103,6 +103,8 @@ std::string_view VisualizerDirector::shader_name(VisualShaderId shader) {
         case VisualShaderId::FourierEpicycles:   return "fourier_epicycles";
         case VisualShaderId::Harmonograph:       return "harmonograph";
         case VisualShaderId::PendulumFan:        return "pendulum_fan";
+        case VisualShaderId::ChladniPlate:       return "chladni_plate";
+        case VisualShaderId::Phyllotaxis:        return "phyllotaxis";
         case VisualShaderId::ReactionDiffusion:  return "reaction_diffusion";
         case VisualShaderId::SpectrumRidgeline:  return "spectrum_ridgeline";
     }
@@ -131,6 +133,8 @@ std::string_view VisualizerDirector::shader_path(VisualShaderId shader) {
         case VisualShaderId::FourierEpicycles:
         case VisualShaderId::Harmonograph:
         case VisualShaderId::PendulumFan:        return "assets/shaders/line_art_backdrop.frag";
+        case VisualShaderId::ChladniPlate:       return "assets/shaders/line_art_backdrop.frag";
+        case VisualShaderId::Phyllotaxis:        return "assets/shaders/line_art_backdrop.frag";
         // Field visuals sample a texture the CPU fills (render/field_visuals.cpp).
         case VisualShaderId::ReactionDiffusion:  return "assets/shaders/reaction_diffusion.frag";
         case VisualShaderId::SpectrumRidgeline:  return "assets/shaders/spectrum_ridgeline.frag";
@@ -157,7 +161,9 @@ VisualShaderId next_shader(VisualShaderId current) {
         case VisualShaderId::DadrasAttractor:        return VisualShaderId::FourierEpicycles;
         case VisualShaderId::FourierEpicycles:       return VisualShaderId::Harmonograph;
         case VisualShaderId::Harmonograph:           return VisualShaderId::PendulumFan;
-        case VisualShaderId::PendulumFan:            return VisualShaderId::ReactionDiffusion;
+        case VisualShaderId::PendulumFan:            return VisualShaderId::ChladniPlate;
+        case VisualShaderId::ChladniPlate:           return VisualShaderId::Phyllotaxis;
+        case VisualShaderId::Phyllotaxis:            return VisualShaderId::ReactionDiffusion;
         case VisualShaderId::ReactionDiffusion:      return VisualShaderId::SpectrumRidgeline;
         case VisualShaderId::SpectrumRidgeline:      return VisualShaderId::AudioSphereEarth;
         case VisualShaderId::AudioSphereEarth:       return VisualShaderId::AudioSphereTransparent;
@@ -185,7 +191,9 @@ VisualShaderId prev_shader(VisualShaderId current) {
         case VisualShaderId::FourierEpicycles:       return VisualShaderId::DadrasAttractor;
         case VisualShaderId::Harmonograph:           return VisualShaderId::FourierEpicycles;
         case VisualShaderId::PendulumFan:            return VisualShaderId::Harmonograph;
-        case VisualShaderId::ReactionDiffusion:      return VisualShaderId::PendulumFan;
+        case VisualShaderId::ChladniPlate:           return VisualShaderId::PendulumFan;
+        case VisualShaderId::Phyllotaxis:            return VisualShaderId::ChladniPlate;
+        case VisualShaderId::ReactionDiffusion:      return VisualShaderId::Phyllotaxis;
         case VisualShaderId::SpectrumRidgeline:      return VisualShaderId::ReactionDiffusion;
         case VisualShaderId::AudioSphereEarth:       return VisualShaderId::SpectrumRidgeline;
     }

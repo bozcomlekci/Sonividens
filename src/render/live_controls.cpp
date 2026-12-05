@@ -23,6 +23,10 @@ ControlUse control_use(VisualShaderId id) {
             return {nullptr, true, true, true, "auto-rotate"};
         case VisualShaderId::PendulumFan:   // gravity points down
             return {"pendulums", true, true, true, nullptr};
+        case VisualShaderId::ChladniPlate:  // sand has no trails, and the plate does not spin
+            return {"grains", false, true, true, nullptr};
+        case VisualShaderId::Phyllotaxis:   // seeds have no trails
+            return {"seeds", false, true, true, "auto-rotate"};
         case VisualShaderId::ReactionDiffusion:
             return {nullptr, false, true, true, "swirl"};
         case VisualShaderId::SpectrumRidgeline:  // - = set the number of lines
@@ -36,6 +40,8 @@ int control_count(VisualShaderId id, const GeometryControls& controls) {
     switch (id) {
         case VisualShaderId::FourierEpicycles: return EpicycleVisual::circle_count(controls);
         case VisualShaderId::PendulumFan:      return PendulumFanVisual::pendulum_count(controls);
+        case VisualShaderId::ChladniPlate:     return ChladniVisual::grain_count(controls);
+        case VisualShaderId::Phyllotaxis:      return PhyllotaxisVisual::seed_count(controls);
         default: return control_use(id).count ? visual_util::lead_count(controls) : 0;
     }
 }

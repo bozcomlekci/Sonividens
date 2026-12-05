@@ -23,6 +23,7 @@ g++ -std=c++20 -Wall -Wextra -Wpedantic -Isrc \
   src/render/window.cpp src/render/renderer.cpp \
   src/render/attractors.cpp src/render/line_art.cpp src/render/geometry_visuals.cpp \
   src/render/epicycles.cpp src/render/harmonograph.cpp src/render/pendulum_fan.cpp \
+  src/render/chladni.cpp src/render/phyllotaxis.cpp \
   src/render/math_visuals.cpp src/render/live_controls.cpp \
   src/render/reaction_diffusion.cpp src/render/field_texture.cpp src/render/field_visuals.cpp \
   src/render/spectrum_history.cpp \
@@ -79,10 +80,12 @@ Some visuals are not just a fullscreen fragment shader. For any id where `Geomet
 
 Strange attractors are data: an `AttractorSpec` in `render/attractors.cpp` holds the equations, the music-modulated parameter's chaotic band, framing, trail length, the boundary plane for sparks, and the hue. There are five: Halvorsen, Lorenz, Aizawa, Thomas and Dadras. Their live controls (`[ ] - = , . C T 0`: points, trail length, speed, palette, auto-rotation, reset) are a `GeometryControls` (`render/geometry_controls.hpp`) that App fills from the keyboard and passes down in `VisualUniforms::geometry`.
 
-The math visuals (`fourier_epicycles`, `harmonograph`, `pendulum_fan`) share the pass and the controls. Their simulations are portable classes: `EpicycleSystem`, `Harmonograph` and `PendulumFan` in `render/epicycles.cpp`, `harmonograph.cpp` and `pendulum_fan.cpp`. `render/math_visuals.cpp` maps the audio onto them and builds the geometry.
-- **Figure changes:** each visual changes figure on a bass hit from `visual_util::HitDetector` (`render/visual_util.hpp`), at most every 20 s. The detector rides the bass's troughs. `onset_strength` saturates near 1 on dense music, so a plain rising edge on it never re-arms.
+The math visuals (`fourier_epicycles`, `harmonograph`, `pendulum_fan`, `chladni_plate`, `phyllotaxis`) share the pass and the controls. Their simulations are portable classes: `EpicycleSystem`, `Harmonograph`, `PendulumFan`, `ChladniPlate` and `Phyllotaxis` in `render/epicycles.cpp`, `harmonograph.cpp`, `pendulum_fan.cpp`, `chladni.cpp` and `phyllotaxis.cpp`. `render/math_visuals.cpp` maps the audio onto them and builds the geometry.
+- **Figure changes:** each visual changes figure on a bass hit from `visual_util::HitDetector` (`render/visual_util.hpp`), at most every 20 s. The Chladni plate's sand settles in about two seconds, so it may change every 10 s (`ChladniVisual::kDwell`). The detector rides the bass's troughs. `onset_strength` saturates near 1 on dense music, so a plain rising edge on it never re-arms.
+- **Chladni sand:** each grain's drift toward the nearest node is capped at half the way there (`0.5 / |∇Z|²`). Without the cap, sand jumps across the nodal lines of the finest modes. `ChladniPlate::modes()` leaves out modes whose lines meet in a many-armed star, where sand heaps up instead of drawing lines.
+- **Phyllotaxis:** a seed keeps its birth angle, so a new divergence angle reaches only the newborns and the new arrangement grows outward from the centre. The next birth angle is a double, wrapped to one turn: a float drifts visibly over thousands of seeds. Seeds draw with `LineMode::Seed`, a filled disc lit like a bead in `line_art.frag`.
 - **Unused controls:** `control_use()` in `render/live_controls.cpp` lists the keys each visual uses, and what `[ ]` and `T` mean on it. App applies a key only where it is used, so a key a visual ignores never changes a shared setting behind the user's back, and logs `[controls] ...` lines from `describe_controls()`.
-- **Tests:** a figure change must never make the pen jump. `sonividens_math_visuals_test` checks this, along with the maths: m-fold symmetry, energy conservation and the normal modes.
+- **Tests:** a figure change must never make the pen jump, or move the seeds already born. `sonividens_math_visuals_test` checks this, along with the maths: m-fold symmetry, energy conservation, the normal modes, Chladni displacements and their symmetry, sand that settles and never crosses a line on a still plate, and Vogel packing along the Fibonacci and Lucas spiral counts.
 
 ### Field visuals (texture pass)
 

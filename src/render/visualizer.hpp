@@ -30,6 +30,8 @@ enum class VisualShaderId {
     FourierEpicycles,
     Harmonograph,
     PendulumFan,
+    ChladniPlate,
+    Phyllotaxis,
     ReactionDiffusion,
     SpectrumRidgeline,
     AudioSphereEarth

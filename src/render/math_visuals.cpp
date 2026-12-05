@@ -49,6 +49,10 @@ public:
     void add(const Vec3f& p, float age, int lead, float size, float intensity) {
         vertices_.push_back({p.x, p.y, p.z, age, static_cast<float>(lead), size, intensity});
     }
+    // With a fractional palette slot: a hue between two slots' hues.
+    void add_hue(const Vec3f& p, float age, float slot, float size, float intensity) {
+        vertices_.push_back({p.x, p.y, p.z, age, slot, size, intensity});
+    }
 
 private:
     std::vector<LineVertex>& vertices_;
@@ -466,6 +470,230 @@ void PendulumFanVisual::render(const VisualUniforms& u, LineArtRenderer& art, in
     frame.palette     = palette;
     frame.hue_axis    = {0.0f, 0.0f, 1.0f};
     frame.lead_count  = count;
+    frame.lead_energy = lead_energy_;
+    art.draw(vertices_, batches_, frame, width, height);
+}
+
+// --- ChladniVisual -----------------------------------------------------------
+
+namespace {
+
+constexpr int   kChladniSlots     = 6;      // palette slots, by how much the plate moves under a grain
+constexpr float kChladniHueSpread = 0.02f;
+constexpr float kChladniGlide     = 1.5f;   // seconds a change of mode takes
+constexpr float kPlateRim         = 1.03f;  // the drawn rim, just outside the sand
+constexpr float kPlateReach       = 1.08f;  // framing radius: the plate's half width, plus a margin
+// The spectral centroids that pick the first and the last mode.
+constexpr float kCentroidLow  = 0.15f;
+constexpr float kCentroidHigh = 0.50f;
+
+} // namespace
+
+ChladniVisual::ChladniVisual()
+    : plate_(grain_count(GeometryControls {}), 0xc1ad1u) {
+    vertices_.reserve(static_cast<std::size_t>(ChladniPlate::kMaxGrains) * 3 + 16);
+    plate_.set_mode(mode_for(centroid_), 0.0f);
+}
+
+int ChladniVisual::grain_count(const GeometryControls& controls) {
+    return std::clamp(2000 * lead_count(controls), 2000, ChladniPlate::kMaxGrains);
+}
+
+float ChladniVisual::centroid(const VisualUniforms& u) {
+    float sum = 0.0f, moment = 0.0f;
+    for (std::size_t i = 0; i < u.spectrum.size(); ++i) {
+        const float s = std::clamp(u.spectrum[i], 0.0f, 1.0f);
+        sum += s;
+        moment += static_cast<float>(i) * s;
+    }
+    if (sum < 1e-3f) return -1.0f;
+    return moment / (sum * static_cast<float>(u.spectrum.size() - 1));
+}
+
+int ChladniVisual::mode_for(float centroid) {
+    const int   last = static_cast<int>(ChladniPlate::modes().size()) - 1;
+    const float t    = std::clamp((centroid - kCentroidLow) / (kCentroidHigh - kCentroidLow), 0.0f, 1.0f);
+    return static_cast<int>(std::lround(t * static_cast<float>(last)));
+}
+
+void ChladniVisual::update(const VisualUniforms& u, float dt) {
+    const int grains = grain_count(u.geometry);
+    if (grains != plate_.grain_count()) plate_.set_grain_count(grains);
+
+    // The brightness of the music, slowly, picks the next mode.
+    const float c = centroid(u);
+    if (c >= 0.0f) centroid_ = approach(centroid_, c, 0.5f, dt);
+
+    // A bass hit, once a figure has had its time, glides into a new mode
+    // near the one the centroid picks, never the current one.
+    since_mode_ += dt;
+    const bool hit = hits_.fire(u.bass_energy, kHitMargin, dt);
+    if ((hit && since_mode_ >= kDwell) || since_mode_ >= kIdleChange) {
+        const int last = static_cast<int>(ChladniPlate::modes().size()) - 1;
+        std::uniform_int_distribution<int> jitter(-3, 3);
+        int next = std::clamp(mode_for(centroid_) + jitter(rng_), 0, last);
+        if (next == plate_.mode()) next = next < last ? next + 1 : next - 1;
+        plate_.set_mode(next, kChladniGlide);
+        since_mode_ = 0.0f;
+    }
+
+    // Loud passages and beats shake the plate harder; the highs keep even
+    // the sand on the lines shimmering, and a strong beat throws it off
+    // them for a moment.
+    loud_ = approach(loud_, loudness(u), 2.0f, dt);
+    const float beat  = std::clamp(u.beat_pulse, 0.0f, 1.0f);
+    const float shake = 0.35f + 1.1f * loud_ + 0.8f * beat;
+    const float floor = 0.012f + 0.05f * std::clamp(u.high_energy, 0.0f, 1.0f) + 0.12f * beat * beat;
+    plate_.advance(dt * u.geometry.speed_scale(), shake, floor);
+
+    for (float& e : lead_energy_) e = approach(e, loud_, 8.0f, dt);
+}
+
+void ChladniVisual::build(const VisualUniforms& u) {
+    Mesh mesh(vertices_, batches_);
+
+    // The plate's rim.
+    mesh.begin();
+    const Vec3f corners[] = {{-kPlateRim, -kPlateRim, 0.0f}, {kPlateRim, -kPlateRim, 0.0f},
+                             {kPlateRim, kPlateRim, 0.0f},   {-kPlateRim, kPlateRim, 0.0f}};
+    for (int k = 0; k <= 4; ++k) mesh.add(corners[k % 4], 0.0f, 0, 1.0f, 0.30f);
+    mesh.end(GL_LINE_STRIP, LineMode::Guide);
+
+    // More grains are each a little dimmer, so the lines don't burn out.
+    const int   grains = plate_.grain_count();
+    const float scale  = std::sqrt(10000.0f / static_cast<float>(std::max(grains, 1)));
+    auto slot = [&](int i) { return std::min(kChladniSlots - 1, static_cast<int>(plate_.motion(i) * 10.0f)); };
+
+    // Each grain's last hop, as a streak, then the grain itself.
+    mesh.begin();
+    for (int i = 0; i < grains; ++i) {
+        const int s = slot(i);
+        mesh.add({plate_.previous_x(i), plate_.previous_y(i), 0.0f}, 1.0f, s, 1.0f, 0.55f * scale);
+        mesh.add({plate_.x(i), plate_.y(i), 0.0f}, 0.0f, s, 1.0f, 0.55f * scale);
+    }
+    mesh.end(GL_LINES, LineMode::Dust);
+
+    mesh.begin();
+    const float size = 2.4f + 0.8f * u.beat_pulse;
+    for (int i = 0; i < grains; ++i) {
+        // Sand on a line is brighter than sand in flight.
+        const float settle = 1.0f - 0.55f * std::min(plate_.motion(i) * 4.0f, 1.0f);
+        mesh.add({plate_.x(i), plate_.y(i), 0.0f}, 0.0f, slot(i), size, 1.1f * scale * settle);
+    }
+    mesh.end(GL_POINTS, LineMode::Dot);
+}
+
+void ChladniVisual::render(const VisualUniforms& u, LineArtRenderer& art, int width, int height) {
+    update(u, frame_dt(has_time_, last_time_, u.time_seconds));
+    build(u);
+
+    LineArtFrame frame = base_frame(u);
+    frame.view        = plane_view(u.rot_yaw, u.rot_pitch, kFill / kPlateReach);
+    frame.palette     = visual_util::palette_for(u.geometry, kHue, kChladniHueSpread);
+    frame.hue_axis    = {0.0f, 0.0f, 1.0f};
+    frame.lead_count  = kChladniSlots;
+    frame.lead_energy = lead_energy_;
+    art.draw(vertices_, batches_, frame, width, height);
+}
+
+// --- PhyllotaxisVisual -------------------------------------------------------
+
+namespace {
+
+constexpr int   kSeedSlots   = 12;     // palette slots: the spirals' hues
+constexpr float kSeedSpacing = 1.77f;  // mean distance between seeds (sqrt(pi)), in units of the radius scale
+constexpr float kSeedGrowIn  = 12.0f;  // births over which a newborn seed grows to full size
+constexpr float kSeedFadeOut = 40.0f;  // births over which the oldest seeds fade out at the rim
+
+} // namespace
+
+PhyllotaxisVisual::PhyllotaxisVisual()
+    : system_(Phyllotaxis::kMaxSeeds) {
+    vertices_.reserve(static_cast<std::size_t>(Phyllotaxis::kMaxSeeds) + 8);
+}
+
+int PhyllotaxisVisual::seed_count(const GeometryControls& controls) {
+    return std::clamp(250 * lead_count(controls), 250, Phyllotaxis::kMaxSeeds);
+}
+
+void PhyllotaxisVisual::update(const VisualUniforms& u, float dt) {
+    // The bass drives the growth: rising quickly, easing off slowly.
+    const float target = (6.0f + 30.0f * std::clamp(u.bass_energy, 0.0f, 1.0f)) * u.geometry.speed_scale();
+    growth_ = approach(growth_, target, target > growth_ ? 4.0f : 1.0f, dt);
+    system_.grow(static_cast<double>(growth_ * dt));
+
+    // The mids twist the head away from its even packing.
+    mid_slow_ = approach(mid_slow_, std::clamp(u.mid_energy, 0.0f, 1.0f), 0.6f, dt);
+    twist_    = kMaxTwist * mid_slow_;
+
+    // A bass hit, once 20 s have passed, gives the newborn seeds another
+    // noble angle.
+    since_family_ += dt;
+    const bool hit = hits_.fire(u.bass_energy, kHitMargin, dt);
+    if ((hit && since_family_ >= kMinChange) || since_family_ >= kIdleChange) {
+        std::uniform_int_distribution<int> pick(1, Phyllotaxis::kFamilies - 1);
+        system_.set_family((system_.family() + pick(rng_)) % Phyllotaxis::kFamilies);
+        since_family_ = 0.0f;
+    }
+
+    if (u.geometry.auto_rotate) spin_ = std::fmod(spin_ + dt * (0.04f + 0.08f * u.mid_energy), kTwoPi);
+
+    const float reach = std::sqrt(static_cast<float>(seed_count(u.geometry))) + 1.0f;
+    reach_ = reach_ <= 0.0f ? reach : approach(reach_, reach, 3.0f, dt);
+
+    for (float& e : lead_energy_) e = approach(e, loudness(u), 8.0f, dt);
+}
+
+void PhyllotaxisVisual::build(const VisualUniforms& u) {
+    Mesh mesh(vertices_, batches_);
+    const int   seeds   = std::min(seed_count(u.geometry), system_.count());
+    const float n       = static_cast<float>(seeds);
+    // A seed's size on screen (px at 1080p) is about the spacing between
+    // seeds: the head fills kFill of the half height.
+    const float spacing = kSeedSpacing * kFill * 540.0f / std::max(reach_, 1.0f);
+    // Colour by the spirals that show at mid radius.
+    const float shown   = 2.2f * std::sqrt(0.5f * n);
+    constexpr int bars  = static_cast<int>(audio::kSpectrumBarCount);
+
+    mesh.begin();
+    for (int rank = 0; rank < seeds; ++rank) {
+        const float age = system_.age(rank);
+        float       x = 0.0f, y = 0.0f;
+        Phyllotaxis::position(age, system_.angle(rank), twist_, spin_, x, y);
+
+        // The spectrum by radius: bass at the centre, highs at the rim.
+        const float rho  = std::sqrt(std::clamp(age / n, 0.0f, 1.0f));
+        const float bar  = rho * static_cast<float>(bars - 1);
+        const int   b0   = std::min(static_cast<int>(bar), bars - 2);
+        const float t    = bar - static_cast<float>(b0);
+        const float s    = u.spectrum[static_cast<std::size_t>(b0)] * (1.0f - t) +
+                           u.spectrum[static_cast<std::size_t>(b0 + 1)] * t;
+        const float grow = std::clamp(age / kSeedGrowIn, 0.0f, 1.0f);
+        const float fade = std::clamp((n - age) / kSeedFadeOut, 0.0f, 1.0f);
+        const float size = spacing * (0.80f + 0.35f * s) * (1.0f + 0.12f * u.beat_pulse) * (0.3f + 0.7f * grow);
+        const float glow = (0.45f + 0.9f * s) * fade;
+
+        // Neighbouring spirals get neighbouring hues, up one side of the
+        // head and back down the other, so there is no seam.
+        const int   family  = system_.family_of(rank);
+        const int   spirals = Phyllotaxis::spirals_near(family, shown);
+        const float r       = static_cast<float>(Phyllotaxis::spiral_rank(family, spirals, system_.id(rank))) /
+                              static_cast<float>(spirals);
+        const float hue     = 1.0f - std::fabs(2.0f * r - 1.0f);
+        mesh.add_hue({x, y, 0.0f}, 0.0f, hue * static_cast<float>(kSeedSlots - 1), size, glow);
+    }
+    mesh.end(GL_POINTS, LineMode::Seed);
+}
+
+void PhyllotaxisVisual::render(const VisualUniforms& u, LineArtRenderer& art, int width, int height) {
+    update(u, frame_dt(has_time_, last_time_, u.time_seconds));
+    build(u);
+
+    LineArtFrame frame = base_frame(u);
+    frame.view        = plane_view(u.rot_yaw, u.rot_pitch, kFill / std::max(reach_, 1.0f));
+    frame.palette     = visual_util::palette_for(u.geometry, kHue, kHueSpread);
+    frame.hue_axis    = {0.0f, 0.0f, 1.0f};
+    frame.lead_count  = kSeedSlots;
     frame.lead_energy = lead_energy_;
     art.draw(vertices_, batches_, frame, width, height);
 }

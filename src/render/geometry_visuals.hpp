@@ -79,6 +79,8 @@ private:
     std::unique_ptr<EpicycleVisual>     epicycles_;
     std::unique_ptr<HarmonographVisual> harmonograph_;
     std::unique_ptr<PendulumFanVisual>  pendulum_fan_;
+    std::unique_ptr<ChladniVisual>      chladni_;
+    std::unique_ptr<PhyllotaxisVisual>  phyllotaxis_;
 };
 
 } // namespace sonividens::render

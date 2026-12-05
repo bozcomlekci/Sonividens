@@ -176,7 +176,9 @@ bool GeometryVisuals::handles(VisualShaderId id) {
     switch (id) {
         case VisualShaderId::FourierEpicycles:
         case VisualShaderId::Harmonograph:
-        case VisualShaderId::PendulumFan: return true;
+        case VisualShaderId::PendulumFan:
+        case VisualShaderId::ChladniPlate:
+        case VisualShaderId::Phyllotaxis: return true;
         default:                          return attractor_kind(id).has_value();
     }
 }
@@ -192,6 +194,8 @@ std::array<float, 3> GeometryVisuals::accent(VisualShaderId id, const GeometryCo
         case VisualShaderId::FourierEpicycles: return visual_util::accent_for(controls, EpicycleVisual::kHue);
         case VisualShaderId::Harmonograph:     return visual_util::accent_for(controls, HarmonographVisual::kHue);
         case VisualShaderId::PendulumFan:      return visual_util::accent_for(controls, PendulumFanVisual::kHue);
+        case VisualShaderId::ChladniPlate:     return visual_util::accent_for(controls, ChladniVisual::kHue);
+        case VisualShaderId::Phyllotaxis:      return visual_util::accent_for(controls, PhyllotaxisVisual::kHue);
         default: break;
     }
     if (const auto kind = attractor_kind(id)) {
@@ -214,6 +218,14 @@ void GeometryVisuals::render(VisualShaderId id, const VisualUniforms& u, int wid
         case VisualShaderId::PendulumFan:
             if (!pendulum_fan_) pendulum_fan_ = std::make_unique<PendulumFanVisual>();
             pendulum_fan_->render(u, art_, width, height);
+            return;
+        case VisualShaderId::ChladniPlate:
+            if (!chladni_) chladni_ = std::make_unique<ChladniVisual>();
+            chladni_->render(u, art_, width, height);
+            return;
+        case VisualShaderId::Phyllotaxis:
+            if (!phyllotaxis_) phyllotaxis_ = std::make_unique<PhyllotaxisVisual>();
+            phyllotaxis_->render(u, art_, width, height);
             return;
         default: break;
     }

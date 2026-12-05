@@ -1,16 +1,19 @@
 #pragma once
 
-// The math geometry visuals: Fourier epicycles, a 3D harmonograph and a fan
-// of double pendulums. Each owns its simulation (render/epicycles.*,
-// render/harmonograph.*, render/pendulum_fan.*), maps the audio onto it and
-// draws through the shared LineArtRenderer. Like the attractors, they only
+// The math geometry visuals: Fourier epicycles, a 3D harmonograph, a fan of
+// double pendulums, a Chladni plate and a growing sunflower head. Each owns
+// its simulation (render/epicycles.*, render/harmonograph.*,
+// render/pendulum_fan.*, render/chladni.*, render/phyllotaxis.*), maps the
+// audio onto it and draws through the shared LineArtRenderer. Like the attractors, they only
 // advance while on screen and follow the live controls in
 // VisualUniforms::geometry where these make sense.
 
+#include "render/chladni.hpp"
 #include "render/epicycles.hpp"
 #include "render/harmonograph.hpp"
 #include "render/line_art.hpp"
 #include "render/pendulum_fan.hpp"
+#include "render/phyllotaxis.hpp"
 #include "render/visual_util.hpp"
 #include "render/visualizer.hpp"
 
@@ -141,6 +144,96 @@ private:
     float  speed_      = 1.0f;
     float  loud_       = 0.0f;
     float  since_sync_ = 0.0f;
+    std::array<float, 12> lead_energy_ {};
+};
+
+// Chladni figures: sand on a vibrating square plate gathers on the nodal
+// lines (render/chladni.*).
+//   spectral centroid  -> the mode: the brighter the music, the finer the
+//                         figure
+//   bass hit           -> once a figure has shown for kDwell s, the plate
+//                         glides into a new mode; without hits, after 60 s
+//   loudness + beat    -> how hard the plate shakes: the sand dances in loud
+//                         passages and settles into crisp lines when quiet
+//   highs              -> shimmer: even the sand on the lines hops a little
+// Controls: [ ] 2,000 grains per step, , . speed (- = and T do nothing).
+class ChladniVisual {
+public:
+    static constexpr float kHue   = 0.12f;  // golden sand
+    static constexpr float kDwell = 10.0f;  // seconds a figure shows at least: the sand settles in about two
+
+    ChladniVisual();
+    static int grain_count(const GeometryControls& controls);
+    // The mode (index into ChladniPlate::modes()) for a spectral centroid
+    // (0 = all bass .. 1 = all highs).
+    static int mode_for(float centroid);
+    // The spectral centroid of the 32 bars, 0..1; -1 in silence.
+    static float centroid(const VisualUniforms& u);
+    void render(const VisualUniforms& u, LineArtRenderer& art, int width, int height);
+    const ChladniPlate& plate() const { return plate_; }
+
+private:
+    void update(const VisualUniforms& u, float dt);
+    void build(const VisualUniforms& u);
+
+    ChladniPlate             plate_;
+    std::mt19937             rng_ {0xc1ad1u};
+    std::vector<LineVertex>  vertices_;
+    std::vector<LineBatch>   batches_;
+    visual_util::HitDetector hits_;
+
+    bool   has_time_   = false;
+    double last_time_  = 0.0;
+    float  loud_       = 0.0f;
+    float  centroid_   = 0.35f;
+    float  since_mode_ = 0.0f;
+    std::array<float, 12> lead_energy_ {};
+};
+
+// A growing sunflower head (render/phyllotaxis.*).
+//   bass        -> growth: seeds are born faster and stream outward
+//   mids        -> twist: the head winds from even sunflower packing into
+//                  spiral arms and spokes
+//   spectrum    -> seeds swell and brighten by radius: bass at the centre,
+//                  highs at the rim
+//   bass hit    -> once 20 s have passed, another noble divergence angle
+//                  for the seeds born from then on, so a new arrangement
+//                  grows outward from the centre; without hits, after 60 s
+//   beat        -> the seeds pulse
+// Colours follow the spirals: neighbouring spirals get neighbouring hues.
+// Controls: [ ] 250 seeds per step, , . growth speed, T slow spin
+// (- = do nothing).
+class PhyllotaxisVisual {
+public:
+    static constexpr float kHue       = 0.30f;   // leaf green
+    static constexpr float kHueSpread = 0.040f;  // hue step between the palette slots
+    // How far the mids detune the divergence angle (radians per seed).
+    static constexpr float kMaxTwist = 0.0070f;  // about 0.4 deg
+
+    PhyllotaxisVisual();
+    static int seed_count(const GeometryControls& controls);
+    void render(const VisualUniforms& u, LineArtRenderer& art, int width, int height);
+    const Phyllotaxis& system() const { return system_; }
+    float twist() const { return twist_; }
+
+private:
+    void update(const VisualUniforms& u, float dt);
+    void build(const VisualUniforms& u);
+
+    Phyllotaxis              system_;
+    std::mt19937             rng_ {0x5eedu};
+    std::vector<LineVertex>  vertices_;
+    std::vector<LineBatch>   batches_;
+    visual_util::HitDetector hits_;
+
+    bool   has_time_     = false;
+    double last_time_    = 0.0;
+    float  growth_       = 0.0f;  // births per second
+    float  mid_slow_     = 0.0f;
+    float  twist_        = 0.0f;
+    float  spin_         = 0.0f;
+    float  reach_        = 0.0f;  // smoothed framing radius (0 = not framed yet)
+    float  since_family_ = 0.0f;
     std::array<float, 12> lead_energy_ {};
 };
 

@@ -64,10 +64,10 @@ See [`dist/README.md`](dist/README.md) for the full controls reference and signa
 
 ## Visualizer layer
 
-Sonividens ships twenty-one visualizations driven by live audio features.
+Sonividens ships twenty-three visualizations driven by live audio features.
 Most are a single fullscreen fragment shader — no meshes, no models — so the
 shader is the entire scene. The geometry visuals (the five attractors and the
-three math visuals) instead draw glowing lines and point sprites over a
+five math visuals) instead draw glowing lines and point sprites over a
 shared backdrop shader, and the field visuals (`reaction_diffusion` and
 `spectrum_ridgeline`) shade data that the CPU uploads as a texture every
 frame: a simulation, or the spectrum's recent history.
@@ -100,9 +100,11 @@ sources live in `assets/shaders/`.
 | 16| `fourier_epicycles`       | Fourier epicycles in amber — a chain of rotating circles, each riding on the rim of the one before, draws a closed star, polygon or flower. The spectrum sets every circle's size live (low frequencies the big circles), bass and onsets turn them faster, and a bass hit morphs the figure into a new 3- to 8-fold one. Mouse-rotatable |
 | 17| `harmonograph`            | 3D rotary harmonograph in rose — two damped pendulums circling against each other draw a (p + q)-pointed rosette. Mids detune it so it precesses, loudness and kicks pump the swings back up as they spiral in, and a bass hit glides in a new frequency ratio. Mouse-rotatable |
 | 18| `pendulum_fan`            | A fan of double pendulums released a hair's breadth apart: they swing as one ribbon until chaos peels them apart. Loudness sets how wild they swing, bass hits kick them, and a later hit gathers them back into one. Mouse-rotatable |
-| 19| `reaction_diffusion`      | Gray–Scott reaction–diffusion, shaded as glossy lit relief in teal with gold rims — two simulated chemicals grow into living patterns that flow outward from the centre and swirl. The loudness picks the regime: spots in quiet passages, worms, then branching coral in a full drop. Bass hits seed new growth and speed up the flow, the rims flash on the beat, and highlights sparkle with the highs |
-| 20| `spectrum_ridgeline`      | The last few seconds of the spectrum as 64 stacked ridgelines, receding in mild perspective. Each ridge is one moment's spectrum, mirrored with the bass in the middle and the highs toward both sides, broken into jagged peaks, and each hides the ridges behind it. New ridges rise in at the front and scroll back; the beat swells and flashes the front rows, and the rainbow palette colours by frequency |
-| 21| `audio_sphere_earth`       | Realistic earth: continent bitmap, biome shading, polar caps, cloud cover with shadows, off-axis sun, Rayleigh-blue atmosphere ring, terminator sunset band, night-side city lights |
+| 19| `chladni_plate`           | Chladni figures in golden sand — grains on a square plate that vibrates in one of 33 of its modes hop where the plate moves and settle on the nodal lines, where it stands still. The brightness of the music (its spectral centroid) picks the mode: bright music, finer figures with more lines. A bass hit, at most every 10 s, glides the lines into a new figure and the sand follows them, while loud passages, beats and highs shake the sand off the lines and let it fall back. Mouse-rotatable |
+| 20| `phyllotaxis`             | A growing sunflower head in leaf green: seeds born at the centre, each turned by the golden angle from the last, pack into interlocking spirals whose counts are Fibonacci numbers, coloured spiral by spiral. The bass makes it grow faster, the mids twist the spirals into sweeping arms, and the spectrum lights the seeds from the bass at the core to the highs at the rim. A bass hit, at most every 20 s, switches the newborn seeds to another noble angle, so a new spiral pattern grows outward from the centre. Mouse-rotatable |
+| 21| `reaction_diffusion`      | Gray–Scott reaction–diffusion, shaded as glossy lit relief in teal with gold rims — two simulated chemicals grow into living patterns that flow outward from the centre and swirl. The loudness picks the regime: spots in quiet passages, worms, then branching coral in a full drop. Bass hits seed new growth and speed up the flow, the rims flash on the beat, and highlights sparkle with the highs |
+| 22| `spectrum_ridgeline`      | The last few seconds of the spectrum as 64 stacked ridgelines, receding in mild perspective. Each ridge is one moment's spectrum, mirrored with the bass in the middle and the highs toward both sides, broken into jagged peaks, and each hides the ridges behind it. New ridges rise in at the front and scroll back; the beat swells and flashes the front rows, and the rainbow palette colours by frequency |
+| 23| `audio_sphere_earth`       | Realistic earth: continent bitmap, biome shading, polar caps, cloud cover with shadows, off-axis sun, Rayleigh-blue atmosphere ring, terminator sunset band, night-side city lights |
 
 ## Live audio mode
 
@@ -124,22 +126,27 @@ While the window is focused:
 | `B`  | Toggle shader background — when off, the supporting shaders paint background regions transparent so the subject floats on the desktop |
 | `W`  | Toggle widget (borderless/topmost) mode |
 | `F5` | Jump directly to the Earth sphere |
-| `[` / `]` | Geometry visuals: fewer / more moving points (attractors 1 – 12; epicycle circles and pendulums 4 – 48) |
+| `[` / `]` | Geometry visuals: fewer / more moving points (attractors 1 – 12; epicycle circles and pendulums 4 – 48; Chladni sand 2,000 – 24,000 grains; phyllotaxis seeds 250 – 3,000) |
 | `-` / `=` | Geometry visuals: shorter / longer trails (¼× – 2× each visual's default); on `spectrum_ridgeline`, fewer / more lines (16 – 128) |
 | `,` / `.` | Geometry and field visuals: slower / faster motion (¼× – 4×, on top of the music) |
 | `C` | Geometry and field visuals: next palette — native, rainbow, fire, ice, aurora, mono |
 | `T` | Geometry visuals: auto-rotation on / off; on `reaction_diffusion`, the swirl |
 | `0` | Geometry and field visuals: reset the controls above |
 
-These controls are shared by the five attractors, the three math visuals
-(`fourier_epicycles`, `harmonograph`, `pendulum_fan`) and the two field
-visuals (`reaction_diffusion`, `spectrum_ridgeline`), and act only while one
-of them is on screen. On the epicycles and the
-pendulum fan, `[` / `]` add or remove four circles or pendulums at a time;
-the harmonograph has a single pen and ignores them. `T` turns the epicycles
-slowly in their plane, and the pendulum fan, whose gravity points down,
-ignores it. `reaction_diffusion` has no points or trails: `,` / `.` set how
-fast its pattern grows and flows, and `T` stops its swirl.
+These controls are shared by the five attractors, the five math visuals
+(`fourier_epicycles`, `harmonograph`, `pendulum_fan`, `chladni_plate`,
+`phyllotaxis`) and the two field visuals (`reaction_diffusion`,
+`spectrum_ridgeline`), and act only while one of them is on screen. On the
+epicycles and the pendulum fan, `[` / `]` add or remove four circles or
+pendulums at a time; on the Chladni plate, 2,000 grains of sand; on the
+phyllotaxis, 250 seeds. The harmonograph has a single pen and ignores them.
+The Chladni plate and the phyllotaxis have no trails and ignore `-` / `=`;
+`,` / `.` set how fast the sand moves and how fast the head grows. `T` turns
+the epicycles slowly in their plane and spins the sunflower head; the
+pendulum fan, whose gravity points down, and the Chladni plate, whose
+figures are tied to its square edges, ignore it. `reaction_diffusion` has no
+points or trails: `,` / `.` set how fast its pattern grows and flows, and `T`
+stops its swirl.
 `spectrum_ridgeline` uses `-` / `=` for how many lines it stacks (64 by
 default), `,` / `.` for how fast they scroll back, and ignores `[` / `]` and
 `T`. A key a visual
@@ -160,7 +167,7 @@ keyboard layout; `+`, `<`, `>` and the numpad `+` / `-` work too.
 The background-toggle (`B`) is wired in `audio_sphere_transparent`,
 `audio_sphere_earth`, `crt_scope`, `spectrum_bars`, `mandelbrot_2d`,
 `mandelbrot_3d`, the geometry visuals (the five `*_attractor`s and the
-three math visuals), `reaction_diffusion` and `spectrum_ridgeline` —
+five math visuals), `reaction_diffusion` and `spectrum_ridgeline` —
 shaders without a clean foreground/background split ignore it.
 
 Supported audio formats: 32-bit float (Windows default mix format) and
@@ -192,6 +199,7 @@ g++ -std=c++20 -Wall -Wextra -Wpedantic -Isrc \
   src/render/window.cpp src/render/renderer.cpp \
   src/render/attractors.cpp src/render/line_art.cpp src/render/geometry_visuals.cpp \
   src/render/epicycles.cpp src/render/harmonograph.cpp src/render/pendulum_fan.cpp \
+  src/render/chladni.cpp src/render/phyllotaxis.cpp \
   src/render/math_visuals.cpp src/render/live_controls.cpp \
   src/render/reaction_diffusion.cpp src/render/field_texture.cpp src/render/field_visuals.cpp \
   src/render/spectrum_history.cpp \

@@ -27,6 +27,7 @@ enum class LineMode : int {
     Spark = 3,  // expanding ring + flash points
     Dot   = 4,  // small dust points
     Guide = 5,  // faint constant lines (construction lines, arms, ...)
+    Seed  = 6,  // filled discs lit like beads, in the lead colour
 };
 
 struct LineBatch {

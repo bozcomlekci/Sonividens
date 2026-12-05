@@ -29,7 +29,7 @@ A raymarched Mandelbulb fractal. The power of the fractal (its "spikiness") is m
 
 ## Geometry visuals
 
-These visuals are not a single fullscreen fragment shader. They draw the shared `line_art_backdrop.frag`, and then `GeometryVisuals` (`render/geometry_visuals.cpp`) draws glowing lines and point sprites on top with `line_art.vert/.frag` and additive blending. The draw modes are trails, dust streaks, dust dots, heads, sparks and guide lines. The simulations are plain C++ with no GL or Win32, so they build and test on any platform.
+These visuals are not a single fullscreen fragment shader. They draw the shared `line_art_backdrop.frag`, and then `GeometryVisuals` (`render/geometry_visuals.cpp`) draws glowing lines and point sprites on top with `line_art.vert/.frag` and additive blending. The draw modes are trails, dust streaks, dust dots, heads, sparks, guide lines and seeds (filled discs lit like beads). The simulations are plain C++ with no GL or Win32, so they build and test on any platform.
 
 ### halvorsen_attractor
 The Halvorsen strange attractor, after Mathelirium's *Music of Mathematics* episode 3, which showed it with five moving points:
@@ -94,10 +94,10 @@ dy/dt = cy - xz + z     d = 2, e = 9
 dz/dt = dxy - ez        c: 1.90 → 2.30
 ```
 
-### Math visuals: fourier_epicycles, harmonograph, pendulum_fan
-Three visuals built on classical mathematics rather than strange attractors. They share the attractors' renderer, backdrop and live controls. Each simulation is plain C++ (`render/epicycles.cpp`, `render/harmonograph.cpp`, `render/pendulum_fan.cpp`), and `render/math_visuals.cpp` maps the audio onto it and builds the geometry.
+### Math visuals: fourier_epicycles, harmonograph, pendulum_fan, chladni_plate, phyllotaxis
+Five visuals built on classical mathematics and physics rather than strange attractors. They share the attractors' renderer, backdrop and live controls. Each simulation is plain C++ (`render/epicycles.cpp`, `render/harmonograph.cpp`, `render/pendulum_fan.cpp`, `render/chladni.cpp`, `render/phyllotaxis.cpp`), and `render/math_visuals.cpp` maps the audio onto it and builds the geometry.
 
-All three change figure on a **bass hit**. `visual_util::HitDetector` (`render/visual_util.hpp`) fires when the bass rises 0.25 above its recent troughs. On a test track this gave one hit per kick and none in the breakdown. A change happens on the first hit once the current figure has been on screen for 20 s, or after 60 s if no hit comes. The onset uniform is no use for this, because it sits near 1 throughout dense music.
+All five change figure on a **bass hit**. `visual_util::HitDetector` (`render/visual_util.hpp`) fires when the bass rises 0.25 above its recent troughs. On a test track this gave one hit per kick and none in the breakdown. A change happens on the first hit once the current figure has been on screen for 20 s (10 s on the Chladni plate, whose sand settles in about two), or after 60 s if no hit comes. The onset uniform is no use for this, because it sits near 1 throughout dense music.
 
 `sonividens_math_visuals_test` checks the maths behind each visual (see below).
 
@@ -168,6 +168,69 @@ A fan of double pendulums (two arms of length 1 and two bobs of mass 1, integrat
 - **Controls:** `[` / `]` change the number of pendulums four at a time (4 – 48, default 20). `T` is ignored, because gravity points down; dragging with the mouse still tilts the view.
 - **Tests:** energy conservation without the thermostat, the two normal modes (ω² = (2 ∓ √2) g with θ₂ = ±√2 θ₁), chaos versus calm, the kick, the thermostat, and resync.
 
+#### chladni_plate
+Chladni figures: sand on a square plate that vibrates in one of its modes gathers along the nodal lines, where the plate stands still. The displacement of mode (n, m) is the classic free-edge approximation
+
+```
+Z(x, y) = cos(nπu) cos(mπv) + s cos(mπu) cos(nπv)        u = (x + 1)/2,  v = (y + 1)/2,  s = ±1
+```
+
+across the plate [−1, 1]². The symmetric pair of terms (s = +1) and the antisymmetric one (s = −1, which always has a nodal line on the diagonal) give different figures for the same n and m.
+
+![Chladni plate: two of its figures in golden sand](docs/previews/chladni_plate.jpg)
+
+- **Sand:** each grain hops at random in proportion to how far the plate moves under it, and drifts down the slope of Z² toward the nearest node, so the sand gathers on the lines. In each step of at most 1/120 s, a grain moves by
+
+  ```
+  Δ = −min(0.25 h, 0.5 / |∇Z|²) · Z ∇Z  +  shake · 0.35 √(3h) · (|Z|/2 + floor) · U(−1, 1)
+  ```
+
+  on each axis. The drift is capped at half the way to the node (|Z| / |∇Z|), so the sand never jumps across a line on the finest modes. A grain on a line still hops by the floor, which gives the lines their width.
+- **Modes:** 33, from (3, 2) to (9, 7), ordered by frequency (n² + m²). Modes whose lines meet in a many-armed star are left out, because sand heaps up in the star instead of drawing lines.
+- **Figure changes:** on a bass hit, the plate glides into a new mode over 1.5 s. The two displacements blend with a smoothstep, and the sand follows the lines as they move.
+- **Audio mapping:**
+  - spectral centroid (the brightness of the music, smoothed over a few seconds) → the next mode: a centroid of 0.15 picks the lowest, 0.50 the highest. The pick is jittered by up to three places and is never the current mode. On a test track the centroid ran from 0.15 to 0.63 (median 0.31).
+  - loudness and beat → how hard the plate shakes (0.35 + 1.1 × loudness + 0.8 × beat)
+  - highs and beat → the floor: the highs keep the lines shimmering, and a strong beat throws the sand off them for a moment
+  - bass hits → a new figure
+  - beat → grain size
+- **Drawing:** the plate's rim, each grain's last hop as a faint streak, and the grain itself as a dot. Sand on a line is brighter than sand in flight, and each grain's colour follows how much the plate moves under it. More sand is drawn dimmer, by √(10,000 / grains), so the lines don't burn out.
+- **Controls:** `[` / `]` change the sand 2,000 grains at a time (2,000 – 24,000, default 10,000), and `,` / `.` how fast it moves. There are no trails, so `-` / `=` are ignored. The figures are tied to the square edges, so `T` is ignored too; dragging with the mouse still tilts the plate.
+- **Tests:**
+  - the mode list: distinct modes, n ≠ m within the plate's orders, sorted by frequency
+  - the displacement against the formula, and its gradient against finite differences
+  - the swap symmetry, and the diagonal nodal line of the antisymmetric modes
+  - the sand settling within 3 s on the lowest, middle and highest modes (its mean |Z|/2 falls tenfold) and staying on the plate
+  - on a still plate, the drift never carrying a grain across a line
+  - the glide: it starts from the old displacement, changes smoothly, ends on the new one, and the sand settles on the new lines
+  - resizing the sand
+
+#### phyllotaxis
+A growing sunflower head. In Vogel's model, seed k sits at radius √k and angle k·α. With the golden angle α = 137.5°, the seeds pack evenly and line up in two families of spirals (parastichies) whose counts are neighbouring Fibonacci numbers. The other noble angles, 2π / (k + 1/φ) for k = 3, 4, 5, pack just as evenly with other spiral counts: k = 3 gives the Lucas numbers, e.g. 29 and 47.
+
+![Phyllotaxis: the golden sunflower in a quiet passage, then twisted into arms in the drop, with a new arrangement growing from the centre](docs/previews/phyllotaxis.jpg)
+
+- **Growth:** seeds are born at the centre, each turned by the divergence angle from the one before, and move outward as the square root of their age. Each keeps its birth angle. Newborns grow to full size over their first 12 births, and the oldest fade out at the rim. The head always holds more seeds than it shows, and the view eases to fit however many are shown.
+- **Angle changes:** on a bass hit, the newborn seeds take another of the four noble angles. The seeds already born keep theirs, so the new arrangement grows outward from the centre.
+- **Twist:** the mids turn every seed by an angle proportional to its age, up to 0.007 rad (about 0.4°) per birth. This detunes the divergence angle of the whole head at once, so the even packing winds into sweeping arms, and unwinds when the mids fall.
+- **Colour:** seed by seed, by spiral. The spirals that show at mid radius (the spiral count nearest 2.2 √(n/2) for n seeds) are ranked round the head. Neighbouring spirals get neighbouring hues, up one side of the head and back down the other, so there is no seam.
+- **Audio mapping:**
+  - bass → growth: 6 seeds a second at rest, up to 36 with full bass (rising quickly, easing off slowly)
+  - mids → the twist, and how fast the head spins
+  - spectrum → each seed's size and glow, by its radius: the bass lights the core, the highs the rim
+  - bass hits → a new divergence angle for the newborns
+  - beat → seed size
+- **Drawing:** each seed is a filled disc lit from the upper left like a bead (the line-art pass's seed mode), sized to the spacing between seeds, so the head looks packed.
+- **Controls:** `[` / `]` change the number of seeds 250 at a time (250 – 3,000, default 1,250), `,` / `.` how fast the head grows, and `T` stops its slow spin. There are no trails, so `-` / `=` are ignored.
+- **Tests:**
+  - the four noble angles
+  - the spiral counts: Fibonacci for the golden angle, Lucas for the next
+  - the packing: for every angle, a seed's nearest neighbour lies along one of its family's spirals, and the seeds are as far apart at the centre as at the rim (within 12%)
+  - the spiral ranks: seeds a spiral count apart share a spiral, and neighbouring spirals get neighbouring ranks
+  - growth: smooth, and a new angle never moves the seeds already born
+  - the twist: the same as detuning the angle
+  - a long gap: one huge step leaves the seeds where many small ones would
+
 ### Field visual: reaction_diffusion
 Gray–Scott reaction–diffusion: two chemicals, A and B, spread across a 256×144 grid. B feeds on A (A + 2B → 3B), fresh A is fed in at rate f, and B is removed at rate f + k. One iteration of Karl Sims' discrete form is
 
@@ -218,14 +281,14 @@ The attractors, the math visuals and the field visuals share one set of keyboard
 
 | Keys | Control | Range |
 |------|---------|-------|
-| `[` / `]` | moving points (leads) | 1 – 12, default 5. On the epicycles and the pendulum fan, four circles or pendulums per step (4 – 48); the harmonograph and the field visuals ignore them |
-| `-` / `=` | trail length | ¼× – 2× the visual's default, in √2 steps. On `spectrum_ridgeline`, the number of lines (16 – 128, default 64); `reaction_diffusion` ignores them |
-| `,` / `.` | speed, on top of the audio drive | ¼× – 4×, in √2 steps. On `reaction_diffusion`, how fast the pattern grows and flows; on `spectrum_ridgeline`, how fast the ridges scroll back |
+| `[` / `]` | moving points (leads) | 1 – 12, default 5. On the epicycles and the pendulum fan, four circles or pendulums per step (4 – 48); on the Chladni plate, 2,000 grains of sand per step (2,000 – 24,000); on the phyllotaxis, 250 seeds per step (250 – 3,000); the harmonograph and the field visuals ignore them |
+| `-` / `=` | trail length | ¼× – 2× the visual's default, in √2 steps. On `spectrum_ridgeline`, the number of lines (16 – 128, default 64); the Chladni plate, the phyllotaxis and `reaction_diffusion` ignore them |
+| `,` / `.` | speed, on top of the audio drive | ¼× – 4×, in √2 steps. On the Chladni plate, how fast the sand moves; on the phyllotaxis, how fast the head grows; on `reaction_diffusion`, how fast the pattern grows and flows; on `spectrum_ridgeline`, how fast the ridges scroll back |
 | `C` | palette | native, rainbow, fire, ice, aurora, mono |
-| `T` | auto-rotation | on / off; mouse drag still works. The epicycles turn in their plane; the pendulum fan and `spectrum_ridgeline` ignore it; `reaction_diffusion` stops its swirl |
+| `T` | auto-rotation | on / off; mouse drag still works. The epicycles turn in their plane and the phyllotaxis spins; the pendulum fan, the Chladni plate and `spectrum_ridgeline` ignore it; `reaction_diffusion` stops its swirl |
 | `0` | reset | |
 
-All twelve attractor leads and all 48 pendulums are always integrated, so a new point or pendulum appears with its full trail; new epicycle circles grow in. Each trail ring holds the longest trail the controls allow, which `sonividens_attractor_test` checks for every attractor. The rainbow palette colours by the angle round the attractor's axis, so the colours stay attached to the shape as it turns: the two Lorenz wings get different colours, and the Aizawa sphere is wrapped in a colour wheel.
+All twelve attractor leads and all 48 pendulums are always integrated, so a new point or pendulum appears with its full trail; new epicycle circles grow in. New grains of sand land at random and settle within a few seconds, and the phyllotaxis head always holds more seeds than it shows, so more seeds widen the view onto older ones at the rim. Each trail ring holds the longest trail the controls allow, which `sonividens_attractor_test` checks for every attractor. The rainbow palette colours by the angle round the attractor's axis, so the colours stay attached to the shape as it turns: the two Lorenz wings get different colours, and the Aizawa sphere is wrapped in a colour wheel.
 
 ![Rainbow palette on Halvorsen, Lorenz, Aizawa and Dadras](docs/previews/attractor_rainbow.jpg)
 

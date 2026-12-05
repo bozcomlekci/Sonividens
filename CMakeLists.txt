@@ -22,6 +22,8 @@ add_executable(sonividens
   src/render/epicycles.cpp
   src/render/harmonograph.cpp
   src/render/pendulum_fan.cpp
+  src/render/chladni.cpp
+  src/render/phyllotaxis.cpp
   src/render/line_art.cpp
   src/render/math_visuals.cpp
   src/render/geometry_visuals.cpp
@@ -77,6 +79,8 @@ if (SONIVIDENS_BUILD_TESTS)
     src/render/epicycles.cpp
     src/render/harmonograph.cpp
     src/render/pendulum_fan.cpp
+    src/render/chladni.cpp
+    src/render/phyllotaxis.cpp
   )
   target_include_directories(sonividens_math_visuals_test PRIVATE src)
 

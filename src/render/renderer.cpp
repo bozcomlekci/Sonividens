@@ -107,6 +107,8 @@ bool VisualRenderer::init() {
     load_and_create(VisualShaderId::FourierEpicycles);
     load_and_create(VisualShaderId::Harmonograph);
     load_and_create(VisualShaderId::PendulumFan);
+    load_and_create(VisualShaderId::ChladniPlate);
+    load_and_create(VisualShaderId::Phyllotaxis);
     load_and_create(VisualShaderId::ReactionDiffusion);
     load_and_create(VisualShaderId::SpectrumRidgeline);
     load_and_create(VisualShaderId::AudioSphereEarth);

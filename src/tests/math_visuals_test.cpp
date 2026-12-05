@@ -1,9 +1,12 @@
 // src/tests/math_visuals_test.cpp
 // Offline checks for the math visuals' simulations (portable, no GL):
-// Fourier epicycles, the harmonograph and the double-pendulum fan.
+// Fourier epicycles, the harmonograph, the double-pendulum fan, the Chladni
+// plate and phyllotaxis.
+#include "render/chladni.hpp"
 #include "render/epicycles.hpp"
 #include "render/harmonograph.hpp"
 #include "render/pendulum_fan.hpp"
+#include "render/phyllotaxis.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -11,10 +14,17 @@
 #include <cstdio>
 #include <cstdlib>
 #include <numeric>
+#include <array>
+#include <cstdint>
 #include <set>
+#include <tuple>
+#include <utility>
 #include <vector>
 
+using sonividens::render::ChladniMode;
+using sonividens::render::ChladniPlate;
 using sonividens::render::EpicycleSystem;
+using sonividens::render::Phyllotaxis;
 using sonividens::render::Harmonograph;
 using sonividens::render::PendulumFan;
 using sonividens::render::PendulumState;
@@ -390,6 +400,340 @@ void test_pendulum_resync() {
     check(fan.spread(PendulumFan::kMaxPendulums) > 0.3f, "a gathered fan peels apart again");
 }
 
+// --- Chladni plate ---
+
+// Z straight from its formula, in double, to check the plate's recurrence.
+double chladni_direct(const ChladniMode& md, double x, double y) {
+    const double u = 0.5 * (x + 1.0), v = 0.5 * (y + 1.0);
+    return std::cos(md.n * kPi * u) * std::cos(md.m * kPi * v) +
+           md.sign * std::cos(md.m * kPi * u) * std::cos(md.n * kPi * v);
+}
+
+// A small portable generator for test points, -1..1.
+struct TestRandom {
+    std::uint32_t s = 7u;
+    float next() {
+        s = s * 1664525u + 1013904223u;
+        return static_cast<float>(s >> 8) / 16777216.0f * 2.0f - 1.0f;
+    }
+};
+
+void test_chladni_modes() {
+    const auto& modes = ChladniPlate::modes();
+    check(modes.size() >= 24, "the Chladni plate has a wide range of modes");
+    bool valid = true, sorted = true;
+    std::set<std::tuple<int, int, int>> seen;
+    for (std::size_t i = 0; i < modes.size(); ++i) {
+        const ChladniMode& md = modes[i];
+        valid = valid && md.n != md.m && md.n >= 1 && md.m >= 1 && md.n <= ChladniPlate::kMaxOrder &&
+                md.m <= ChladniPlate::kMaxOrder && std::fabs(std::fabs(md.sign) - 1.0f) < 1e-6f;
+        if (i > 0) {
+            const ChladniMode& p = modes[i - 1];
+            sorted = sorted && p.n * p.n + p.m * p.m <= md.n * md.n + md.m * md.m;
+        }
+        seen.insert({md.n, md.m, md.sign > 0.0f ? 1 : -1});
+    }
+    check(valid, "every mode has n != m, both within the plate's orders, and a sign of +-1");
+    check(sorted, "the modes run from low to high frequency");
+    check(seen.size() == modes.size(), "no mode is listed twice");
+}
+
+void test_chladni_displacement() {
+    TestRandom rnd;
+    double worst = 0.0, worst_grad = 0.0;
+    for (const ChladniMode& md : ChladniPlate::modes()) {
+        for (int k = 0; k < 40; ++k) {
+            const float x = rnd.next(), y = rnd.next();
+            float dx = 0.0f, dy = 0.0f;
+            const float z = ChladniPlate::displacement(md, x, y, dx, dy);
+            worst = std::max(worst, std::fabs(z - chladni_direct(md, x, y)));
+            const double h  = 1e-5;
+            const double fx = (chladni_direct(md, x + h, y) - chladni_direct(md, x - h, y)) / (2.0 * h);
+            const double fy = (chladni_direct(md, x, y + h) - chladni_direct(md, x, y - h)) / (2.0 * h);
+            worst_grad = std::max({worst_grad, std::fabs(dx - fx), std::fabs(dy - fy)});
+        }
+    }
+    check(worst < 1e-4, "the displacement is cos(n pi u) cos(m pi v) + s cos(m pi u) cos(n pi v)");
+    check(worst_grad < 1e-3, "its gradient matches finite differences");
+}
+
+void test_chladni_symmetry() {
+    // Swapping x and y swaps the two terms: an antisymmetric mode changes
+    // sign, so its diagonal is a nodal line, and a symmetric one stays.
+    bool anti = true, sym = true, diagonal = true;
+    for (const ChladniMode& md : ChladniPlate::modes()) {
+        float dx = 0.0f, dy = 0.0f;
+        for (float x = -0.95f; x < 1.0f; x += 0.15f) {
+            for (float y = -0.95f; y < 1.0f; y += 0.15f) {
+                const float a = ChladniPlate::displacement(md, x, y, dx, dy);
+                const float b = ChladniPlate::displacement(md, y, x, dx, dy);
+                if (md.sign < 0.0f) anti = anti && std::fabs(a + b) < 1e-4f;
+                else                sym  = sym && std::fabs(a - b) < 1e-4f;
+            }
+            if (md.sign < 0.0f) diagonal = diagonal && std::fabs(ChladniPlate::displacement(md, x, x, dx, dy)) < 1e-4f;
+        }
+    }
+    check(anti, "an antisymmetric mode changes sign when x and y swap");
+    check(sym, "a symmetric mode is unchanged when x and y swap");
+    check(diagonal, "so an antisymmetric mode has a nodal line on the diagonal");
+}
+
+void test_chladni_settles() {
+    const int last = static_cast<int>(ChladniPlate::modes().size()) - 1;
+    for (const int index : {0, last / 2, last}) {
+        ChladniPlate plate(4000, 11u);
+        plate.set_mode(index, 0.0f);
+        plate.advance(kFrameDt, 0.6f, 0.01f);
+        const float start = plate.unrest();
+        for (int f = 0; f < 180; ++f) plate.advance(kFrameDt, 0.6f, 0.01f);
+        const float end    = plate.unrest();
+        bool        inside = true;
+        for (int i = 0; i < plate.grain_count(); ++i) {
+            inside = inside && std::fabs(plate.x(i)) <= 1.0f && std::fabs(plate.y(i)) <= 1.0f;
+        }
+        char detail[96];
+        std::snprintf(detail, sizeof detail, "(mode %d: unrest %.3f -> %.4f)", index, start, end);
+        check(start > 0.15f && end < 0.1f * start, "the sand gathers on the nodal lines within 3 s", detail);
+        check(inside, "the sand stays on the plate");
+    }
+}
+
+void test_chladni_drift_never_overshoots() {
+    // On a still plate the sand only slides down toward the nodes: even on
+    // the finest mode no grain crosses its nodal line in a step, so |Z|
+    // under the sand keeps falling.
+    const int last = static_cast<int>(ChladniPlate::modes().size()) - 1;
+    for (const int index : {last, last - 1}) {
+        ChladniPlate plate(3000, 5u);
+        plate.set_mode(index, 0.0f);
+        int   crossings = 0;
+        bool  falls     = true;
+        float before    = 1e9f;
+        for (int f = 0; f < 120; ++f) {
+            std::vector<float> sign(static_cast<std::size_t>(plate.grain_count()));
+            float dx = 0.0f, dy = 0.0f;
+            for (int i = 0; i < plate.grain_count(); ++i) sign[static_cast<std::size_t>(i)] = plate.field(plate.x(i), plate.y(i), dx, dy);
+            plate.advance(kFrameDt, 0.0f, 0.0f);
+            double sum = 0.0;
+            for (int i = 0; i < plate.grain_count(); ++i) {
+                const float z = plate.field(plate.x(i), plate.y(i), dx, dy);
+                if (z * sign[static_cast<std::size_t>(i)] < 0.0f && std::fabs(z) > 1e-3f) ++crossings;
+                sum += std::fabs(z);
+            }
+            const float mean = static_cast<float>(sum / plate.grain_count());
+            falls  = falls && mean <= before + 1e-6f;
+            before = mean;
+        }
+        char detail[64];
+        std::snprintf(detail, sizeof detail, "(%d crossings)", crossings);
+        check(crossings == 0, "the sand never jumps across a nodal line while the plate is still", detail);
+        check(falls, "and |Z| under the sand keeps falling");
+    }
+}
+
+void test_chladni_glide() {
+    ChladniPlate plate(500, 3u);
+    plate.set_mode(4, 0.0f);
+    const int   to = 20;
+    const float x = 0.31f, y = -0.47f;
+    float       dx = 0.0f, dy = 0.0f;
+    const float before = plate.field(x, y, dx, dy);
+    const float target = ChladniPlate::displacement(ChladniPlate::modes()[to], x, y, dx, dy);
+    check(std::fabs(target - before) > 0.5f, "(test setup: the two modes differ at the probe)");
+
+    plate.set_mode(to, 1.5f);
+    check(plate.mode() == to && plate.glide() == 0.0f, "a new mode starts a glide");
+    float prev = plate.field(x, y, dx, dy);
+    check(std::fabs(prev - before) < 1e-6f, "a glide starts from the old displacement");
+    float worst = 0.0f;
+    for (int f = 0; f < 100; ++f) {  // 1.67 s
+        plate.advance(kFrameDt, 0.6f, 0.01f);
+        const float z = plate.field(x, y, dx, dy);
+        worst = std::max(worst, std::fabs(z - prev));
+        prev  = z;
+    }
+    check(plate.glide() == 1.0f && std::fabs(prev - target) < 1e-5f, "and ends on the new one");
+    check(worst < 0.1f, "the displacement changes smoothly during a glide");
+
+    // The sand follows the lines to the new figure.
+    for (int f = 0; f < 180; ++f) plate.advance(kFrameDt, 0.6f, 0.01f);
+    double sum = 0.0;
+    for (int i = 0; i < plate.grain_count(); ++i) {
+        sum += 0.5 * std::fabs(ChladniPlate::displacement(ChladniPlate::modes()[to], plate.x(i), plate.y(i), dx, dy));
+    }
+    check(sum / plate.grain_count() < 0.03, "the sand settles on the new figure's lines");
+}
+
+void test_chladni_grain_count() {
+    ChladniPlate plate(1000, 9u);
+    for (int f = 0; f < 30; ++f) plate.advance(kFrameDt, 0.6f, 0.01f);
+    const float x5 = plate.x(5), y5 = plate.y(5);
+    plate.set_grain_count(3000);
+    check(plate.grain_count() == 3000 && plate.x(5) == x5 && plate.y(5) == y5, "adding grains leaves the others where they were");
+    bool inside = true;
+    for (int i = 1000; i < 3000; ++i) inside = inside && std::fabs(plate.x(i)) <= 1.0f && std::fabs(plate.y(i)) <= 1.0f;
+    check(inside, "new grains land on the plate");
+    plate.set_grain_count(500);
+    check(plate.grain_count() == 500 && plate.x(5) == x5, "removing grains keeps the first ones");
+    plate.set_grain_count(ChladniPlate::kMaxGrains + 100);
+    check(plate.grain_count() == ChladniPlate::kMaxGrains, "the sand is capped at kMaxGrains");
+}
+
+// --- phyllotaxis ---
+
+std::array<float, 2> seed_at(const Phyllotaxis& head, int rank, float twist = 0.0f, float spin = 0.0f) {
+    std::array<float, 2> p {};
+    Phyllotaxis::position(head.age(rank), head.angle(rank), twist, spin, p[0], p[1]);
+    return p;
+}
+
+float seed_distance(const std::array<float, 2>& a, const std::array<float, 2>& b) {
+    return std::hypot(a[0] - b[0], a[1] - b[1]);
+}
+
+void test_phyllotaxis_angles() {
+    const double phi    = (1.0 + std::sqrt(5.0)) / 2.0;
+    const double golden = kPi * (3.0 - std::sqrt(5.0));  // 137.508 deg
+    check(std::fabs(Phyllotaxis::divergence(0) - golden) < 1e-6, "family 0 is the golden angle");
+    bool noble = true;
+    for (int f = 0; f < Phyllotaxis::kFamilies; ++f) {
+        noble = noble && std::fabs(Phyllotaxis::divergence(f) - 2.0 * kPi / (f + 2 + 1.0 / phi)) < 1e-6;
+    }
+    check(noble, "family f is the noble angle 2 pi / (f + 2 + 1/phi)");
+}
+
+void test_phyllotaxis_spiral_counts() {
+    const int fibonacci[] = {1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144};
+    const int lucas[]     = {1, 3, 4, 7, 11, 18, 29, 47, 76, 123};
+    bool fib_ok = true, lucas_ok = true;
+    for (int i = 0; i < 11; ++i) fib_ok = fib_ok && Phyllotaxis::spiral_count(0, i) == fibonacci[i];
+    for (int i = 0; i < 10; ++i) lucas_ok = lucas_ok && Phyllotaxis::spiral_count(1, i) == lucas[i];
+    check(fib_ok, "the golden angle's spiral counts are the Fibonacci numbers");
+    check(lucas_ok, "family 1's are the Lucas numbers 1, 3, 4, 7, 11, 18, 29, 47, ...");
+    check(Phyllotaxis::spirals_near(0, 50.0f) == 55 && Phyllotaxis::spirals_near(0, 40.0f) == 34 &&
+              Phyllotaxis::spirals_near(1, 37.0f) == 29,
+          "spirals_near picks the nearest count");
+}
+
+void test_phyllotaxis_packing() {
+    // Grown at one angle, the head is Vogel's: the nearest neighbours of a
+    // seed lie along the family's spirals, so their ids differ by its
+    // spiral counts, and the seeds are as far apart at the centre as at the rim.
+    bool on_spirals = true, even = true;
+    for (int family = 0; family < Phyllotaxis::kFamilies; ++family) {
+        Phyllotaxis head(0);
+        head.set_family(family);
+        head.grow(2000.0);
+        std::vector<std::array<float, 2>> pos(static_cast<std::size_t>(head.count()));
+        for (int r = 0; r < head.count(); ++r) pos[static_cast<std::size_t>(r)] = seed_at(head, r);
+        std::set<int> counts;
+        for (int i = 0; i < 16; ++i) counts.insert(Phyllotaxis::spiral_count(family, i));
+        auto nearest = [&](int rank, float& gap) {
+            float best = 1e9f;
+            int   who  = rank;
+            for (int r = 0; r < head.count(); ++r) {
+                if (r == rank) continue;
+                const float d = seed_distance(pos[static_cast<std::size_t>(rank)], pos[static_cast<std::size_t>(r)]);
+                if (d < best) { best = d; who = r; }
+            }
+            gap = best;
+            return std::abs(who - rank);
+        };
+        float inner = 0.0f, outer = 0.0f;
+        for (int k = 0; k < 20; ++k) {
+            float gap = 0.0f;
+            // A seed's rank is about its age.
+            on_spirals = on_spirals && counts.count(nearest(1000 + k, gap)) == 1;
+            outer += gap;
+            on_spirals = on_spirals && counts.count(nearest(150 + k, gap)) == 1;
+            inner += gap;
+        }
+        even = even && std::fabs(inner / outer - 1.0f) < 0.12f;
+    }
+    check(on_spirals, "a seed's nearest neighbour lies along one of its family's spirals");
+    check(even, "the seeds pack as densely at the centre as at the rim");
+}
+
+void test_phyllotaxis_spiral_rank() {
+    // Seeds `count` apart share a spiral, and the ranks follow the spirals
+    // round the head: rank r starts near the angle 2 pi r / count.
+    bool shared = true, ordered = true;
+    const std::pair<int, int> cases[] = {{0, 34}, {0, 55}, {1, 29}, {1, 47}, {2, 37}, {3, 45}};
+    for (const auto& [family, count] : cases) {
+        for (std::int64_t id = 0; id < 300; ++id) {
+            shared = shared && Phyllotaxis::spiral_rank(family, count, id) == Phyllotaxis::spiral_rank(family, count, id + count);
+        }
+        for (int j = 0; j < count; ++j) {
+            const double start = std::fmod(j * static_cast<double>(Phyllotaxis::divergence(family)), 2.0 * kPi);
+            const double want  = 2.0 * kPi * Phyllotaxis::spiral_rank(family, count, j) / count;
+            double       off   = std::fabs(start - want);
+            off                = std::min(off, 2.0 * kPi - off);
+            ordered            = ordered && off < kPi / count;
+        }
+    }
+    check(shared, "seeds a spiral count apart share a spiral");
+    check(ordered, "neighbouring spirals get neighbouring ranks");
+}
+
+void test_phyllotaxis_growth() {
+    // Growth moves every seed outward a little at a time, and a new
+    // divergence angle leaves the seeds already born where they were: only
+    // the newborns take it, so a new arrangement grows from the centre.
+    Phyllotaxis a(1500), b(1500);
+    b.set_family(1);
+    const std::int64_t tracked = a.id(400);
+    float worst = 0.0f;
+    auto  where = [&](const Phyllotaxis& h) { return seed_at(h, static_cast<int>(h.id(0) - tracked)); };
+    auto  prev  = where(a);
+    for (int step = 0; step < 750; ++step) {
+        a.grow(0.4);
+        b.grow(0.4);
+        const auto now = where(a);
+        worst = std::max(worst, seed_distance(now, prev));
+        prev  = now;
+    }
+    check(worst < 0.05f, "growing moves a seed smoothly outward");
+    float moved = 0.0f;
+    for (int r = 300; r < 1500; ++r) moved = std::max(moved, seed_distance(seed_at(a, r), seed_at(b, r)));
+    check(moved < 1e-6f, "a new divergence angle never moves the seeds already born");
+    check(b.family_of(0) == 1 && b.family_of(299) == 1 && b.family_of(301) == 0 && a.family_of(0) == 0,
+          "only the newborn seeds take the new angle");
+}
+
+void test_phyllotaxis_twist() {
+    // A twist detunes the divergence angle of the whole head: twisted by
+    // tau (and turned back by tau times the phase), seed id sits where
+    // Vogel's model with the angle divergence - tau puts it.
+    Phyllotaxis head(2000);
+    const float  tau   = 0.004f;
+    const double phase = head.phase();
+    float        worst = 0.0f;
+    for (int r = 0; r < head.count(); r += 7) {
+        const double id = static_cast<double>(head.id(r));
+        const auto   p  = seed_at(head, r, tau, static_cast<float>(-std::fmod(tau * phase, 2.0 * kPi)));
+        const double a  = id * (static_cast<double>(Phyllotaxis::divergence(0)) - tau);
+        const double rr = std::sqrt(head.age(r));
+        worst = std::max(worst, seed_distance(p, {static_cast<float>(rr * std::cos(a)), static_cast<float>(rr * std::sin(a))}));
+    }
+    check(worst < 0.02f, "a twist is the same as detuning the divergence angle");
+}
+
+void test_phyllotaxis_long_gap() {
+    // One huge step keeps only the newest seeds, at the angles that many
+    // small steps would give them.
+    Phyllotaxis a(0), b(0);
+    a.grow(10000.0);
+    for (int i = 0; i < 10000; ++i) b.grow(1.0);
+    check(a.count() == b.count() && a.count() >= Phyllotaxis::kMaxSeeds, "a long gap keeps enough seeds");
+    float worst = 0.0f;
+    for (int r = 0; r < Phyllotaxis::kMaxSeeds; ++r) {
+        float d = std::fabs(a.angle(r) - b.angle(r));
+        d       = std::min(d, static_cast<float>(2.0 * kPi) - d);
+        worst   = std::max(worst, d);
+    }
+    check(a.id(0) == b.id(0) && worst < 1e-4f, "and they sit where small steps would put them");
+}
+
 } // namespace
 
 int main() {
@@ -413,6 +757,22 @@ int main() {
     test_pendulum_geometry_and_trail();
     test_pendulum_kick_and_thermostat();
     test_pendulum_resync();
+
+    test_chladni_modes();
+    test_chladni_displacement();
+    test_chladni_symmetry();
+    test_chladni_settles();
+    test_chladni_drift_never_overshoots();
+    test_chladni_glide();
+    test_chladni_grain_count();
+
+    test_phyllotaxis_angles();
+    test_phyllotaxis_spiral_counts();
+    test_phyllotaxis_packing();
+    test_phyllotaxis_spiral_rank();
+    test_phyllotaxis_growth();
+    test_phyllotaxis_twist();
+    test_phyllotaxis_long_gap();
 
     if (failures != 0) {
         std::fprintf(stderr, "math visuals tests: %d failure(s)\n", failures);
