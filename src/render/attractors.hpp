@@ -26,9 +26,13 @@ struct Vec3f {
 
 enum class AttractorKind {
     Halvorsen,
+    Lorenz,
+    Aizawa,
+    Thomas,
+    Dadras,
 };
 
-inline constexpr int kAttractorKindCount = 1;
+inline constexpr int kAttractorKindCount = 5;
 
 struct AttractorSpec {
     AttractorKind kind;
@@ -48,6 +52,7 @@ struct AttractorSpec {
     float settle_time;    // attractor time to discard while leaving `seed`
     float step;           // RK4 step, attractor time units
     float trail_spacing;  // attractor time between trail samples
+    float trail_time;     // attractor time the drawn trails cover by default
 
     // Integration speed in attractor time units per wall-clock second.
     float base_speed;
@@ -132,6 +137,7 @@ private:
 
     const AttractorSpec* spec_;
     float                param_ = 0.0f;
+    std::vector<float>   framing_dist_;  // scratch for update_framing
     std::mt19937         rng_;
 
     std::array<Vec3f, kMaxLeads> leads_ {};

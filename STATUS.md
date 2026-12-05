@@ -107,3 +107,36 @@ This visual is modelled on Mathelirium's *Music of Mathematics* episode 3: five 
 - [ ] Music makes the flow surge on kicks, and sparks flare at crossings.
 - [ ] Left-drag rotates the attractor, with momentum.
 - [ ] `B` (background off) shows the attractor floating on the desktop.
+
+## Four more attractors: Lorenz, Aizawa, Thomas, Dadras (added 2026-12-05)
+
+Each attractor gets its own place in the ←/→ cycle after `halvorsen_attractor`, its own palette, and a music-modulated parameter band that is verified chaotic.
+
+### Parameter bands
+Most textbook parameters are periodic or only weakly chaotic, so each band comes from Lyapunov scans in double precision, using several seeds, at fine resolution:
+
+| Attractor | Modulated | Band | Lowest Lyapunov in band | Notes |
+|-----------|-----------|------|-------------------------|-------|
+| Lorenz    | ρ | [26, 36] | 0.83 | periodic windows start near ρ ≈ 99 |
+| Aizawa    | e | [0.146, 0.169] | 0.09 | periodic at e = 0.175 and 0.26; a, c, d, f all have windows near their defaults |
+| Thomas    | b | [0.045, 0.066] | 0.076 | b ≈ 0.044, 0.070, 0.073, 0.080, 0.095 are (near-)periodic; b ≥ 0.103 mostly periodic |
+| Dadras    | c | [1.86, 2.30] | 0.42 | periodic window at c ≈ 1.830–1.842 |
+
+### Engine changes
+- `AttractorSpec::trail_time`: the attractor time the drawn trails cover. It is set per attractor, because Thomas needs long trails to show its channels while Lorenz needs short ones.
+- Framing uses the 99th percentile of distances over the dust and a subsample of every trail. Dust alone under-framed Dadras, whose dust crowds a dense core while its trails reach far out. `kFill` went from 0.82 to 0.88, which keeps Halvorsen's on-screen size.
+
+### Test changes
+- **RK4 order:** now measured on the local error of one step against two half steps, averaged over 50 points on the attractor. Each attractor uses a step large enough to clear float round-off, where the error must shrink about 32x per halving. The old global-error check at 5x the production step was masked by round-off for Aizawa, Thomas and Dadras. A new check confirms the production step's local error is negligible.
+- **Dust spread:** now measured against the cells the trails visit (dust lies on them and covers more than 30%) rather than a fixed cell count, which failed for thin attractors. Periodicity is the Lyapunov test's job.
+- **Equation spot checks** for all four.
+
+### Verification
+- `sonividens_attractor_test` passes. The lowest Lyapunov exponents measured in each band are Lorenz 0.83, Aizawa 0.097, Thomas 0.091 and Dadras 0.49.
+- All five attractors render headlessly under Mesa with no GL errors.
+- **Not yet done:** an MSVC build and a check on a real Windows GPU. `dist/` has **not** been rebuilt.
+
+### Manual smoke checklist
+- [ ] → from `halvorsen_attractor` steps through Lorenz, Aizawa, Thomas, Dadras, then the Earth.
+- [ ] Each attractor surges with the bass and stays framed while rotating.
+

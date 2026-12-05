@@ -55,6 +55,45 @@ dz/dt = -a*z - 4*x - 4*y - x²
 - **`a` range:** `a` is kept inside the chaotic band. For `a ≳ 1.65` (including the often-quoted 1.89) the flow settles onto a single periodic loop, and below about 1.2 it escapes to infinity. `sonividens_attractor_test` checks for a positive Lyapunov exponent across the whole band.
 - **Transparent mode:** with the background toggled off, fragments overwrite the colour key rather than adding to it, and faint ones are dropped.
 
+### lorenz_attractor, aizawa_attractor, thomas_attractor, dadras_attractor
+Four more attractors on the same engine and with the same audio mapping as Halvorsen: bass and onsets drive the speed, mids sweep one parameter, spectrum bands set each lead's brightness, and sparks flare at a boundary plane. Each has its own palette, framing, trail length and chaotic parameter band. `sonividens_attractor_test` checks every band for a positive Lyapunov exponent.
+
+![Lorenz attractor preview](docs/previews/lorenz_attractor.jpg)
+
+**Lorenz** (ember). Sparks fire on both crossings of `x = 0`, i.e. every switch between the wings.
+```
+dx/dt = σ(y - x)        σ = 10
+dy/dt = x(ρ - z) - y    β = 8/3
+dz/dt = xy - βz         ρ: 28 (quiet) → 36 (busy)
+```
+
+![Aizawa attractor preview](docs/previews/aizawa_attractor.jpg)
+
+**Aizawa** (cyan). Points spiral around a sphere and climb a tube along its axis; sparks fire as they rise through the middle. Aizawa is fragile: every parameter has periodic windows close to the textbook values (`a = 0.94`, `e = 0.175`, ...). Only `e` is modulated, within [0.146, 0.169], which is chaotic at 0.001 resolution.
+```
+dx/dt = (z - b)x - dy                              a = 0.95, b = 0.7
+dy/dt = dx + (z - b)y                              c = 0.6,  d = 3.5
+dz/dt = c + az - z³/3 - (x² + y²)(1 + ez) + fzx³   f = 0.1,  e: 0.165 → 0.148
+```
+
+![Thomas attractor preview](docs/previews/thomas_attractor.jpg)
+
+**Thomas** (green). The textbook `b ≈ 0.208` is only weakly chaotic and sits among periodic orbits, and from `b ≈ 0.105` upward the flow is almost entirely periodic. Small `b` gives robust "labyrinth chaos" instead: points wander a 3D lattice of channels. `b` stays in [0.045, 0.066], which is chaotic at 0.0005 resolution over 12,000 time units. Trails are long (400 time units) so that the channels show.
+```
+dx/dt = sin(y) - bx
+dy/dt = sin(z) - by     b: 0.066 → 0.045
+dz/dt = sin(x) - bz
+```
+
+![Dadras attractor preview](docs/previews/dadras_attractor.jpg)
+
+**Dadras** (magenta). A two-scroll bow-tie; sparks fire whenever a point crosses between the scrolls. There is a periodic window at `c ≈ 1.830–1.842`; `c` stays in [1.86, 2.30]. Its dust crowds a dense core while the trails reach far out, which is why framing uses the 99th percentile of trail and dust distances rather than the dust alone.
+```
+dx/dt = y - ax + byz    a = 3, b = 2.7
+dy/dt = cy - xz + z     d = 2, e = 9
+dz/dt = dxy - ez        c: 1.90 → 2.30
+```
+
 ## Runtime mapping
 The CPU-side `VisualizerDirector` maps imported audio features into renderer-friendly uniforms:
 - `beat_pulse`

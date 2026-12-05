@@ -72,7 +72,7 @@ All four shaders (`pixel_mosaic`, `aurora_ribbon`, `bloom_tunnel`, `crt_scope`) 
 
 Some visuals are not just a fullscreen fragment shader. For any id where `GeometryVisuals::handles(id)` is true, `VisualRenderer` draws the shared backdrop (`line_art_backdrop.frag`, tinted through `u_accent`). It then calls `GeometryVisuals::render`, which steps that visual's simulation and draws lines and point sprites through `LineArtRenderer` (`render/line_art.cpp`, `line_art.vert/.frag`, dynamic VBO, additive blending). Each visual is created lazily the first time it is shown, and only advances while on screen.
 
-Strange attractors are data: an `AttractorSpec` in `render/attractors.cpp` holds the equations, the music-modulated parameter's chaotic band, framing, the boundary plane for sparks, and the hue. `AttractorSystem` integrates any spec with RK4. Keep each parameter band chaotic: Halvorsen with `a ≳ 1.65` is periodic, not chaotic. `sonividens_attractor_test` measures the Lyapunov exponent across every band, and a new kind needs an entry in its `kExpect` table.
+Strange attractors are data: an `AttractorSpec` in `render/attractors.cpp` holds the equations, the music-modulated parameter's chaotic band, framing, trail length, the boundary plane for sparks, and the hue. There are five: Halvorsen, Lorenz, Aizawa, Thomas and Dadras. `AttractorSystem` integrates any spec with RK4. Keep each parameter band chaotic: Halvorsen with `a ≳ 1.65` is periodic, not chaotic. `sonividens_attractor_test` measures the Lyapunov exponent across every band, and a new kind needs an entry in its `kExpect` table.
 
 ## Linux
 

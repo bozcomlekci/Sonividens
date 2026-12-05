@@ -88,7 +88,11 @@ sources live in `assets/shaders/`.
 | 9 | `mandelbrot_2d`           | Audio-driven Mandelbrot set — dynamic zoom driven by bass, center-point exploration, and energy-reactive coloring |
 | 10| `mandelbrot_3d`           | Raymarched Mandelbulb fractal — reactive power (shaping) by bass, rotation by mouse/time, and mid-energy glow |
 | 11| `halvorsen_attractor`     | Halvorsen strange attractor ([after Mathelirium's *Music of Mathematics* ep. 3](https://x.com/mathelirium/status/2117513101905994233)) — five RK4-integrated points trace glowing trails over a 4,000-particle dust sheet; bass/onsets speed up the flow, mids reshape it, each point's brightness follows one spectrum band, and sparks flare when a point crosses the boundary plane. Mouse-rotatable |
-| 12| `audio_sphere_earth`       | Realistic earth: continent bitmap, biome shading, polar caps, cloud cover with shadows, off-axis sun, Rayleigh-blue atmosphere ring, terminator sunset band, night-side city lights |
+| 12| `lorenz_attractor`        | Lorenz's butterfly (σ = 10, β = 8/3) on the same engine, in ember tones — mids sweep ρ from 28 to 36 and sparks flare whenever a point switches wings. Mouse-rotatable |
+| 13| `aizawa_attractor`        | Aizawa attractor in cyan — points spiral around a sphere and climb its central tube; mids sweep `e` inside its narrow chaotic band and sparks flare as points rise through the middle. Mouse-rotatable |
+| 14| `thomas_attractor`        | Thomas' cyclically symmetric attractor in its "labyrinth chaos" regime, in green — points wander a lattice of channels; mids sweep the damping `b`. Mouse-rotatable |
+| 15| `dadras_attractor`        | Dadras attractor in magenta — a two-scroll bow-tie; mids sweep `c` from 1.90 to 2.30 and sparks flare as points cross between the scrolls. Mouse-rotatable |
+| 16| `audio_sphere_earth`       | Realistic earth: continent bitmap, biome shading, polar caps, cloud cover with shadows, off-axis sun, Rayleigh-blue atmosphere ring, terminator sunset band, night-side city lights |
 
 ## Live audio mode
 
@@ -121,7 +125,7 @@ While the window is focused:
 
 The background-toggle (`B`) is wired in `audio_sphere_transparent`,
 `audio_sphere_earth`, `crt_scope`, `spectrum_bars`, `mandelbrot_2d`,
-`mandelbrot_3d`, and the geometry visuals (`halvorsen_attractor`) — shaders
+`mandelbrot_3d`, and the geometry visuals (the five `*_attractor`s) — shaders
 without a clean foreground/background split ignore it.
 
 Supported audio formats: 32-bit float (Windows default mix format) and

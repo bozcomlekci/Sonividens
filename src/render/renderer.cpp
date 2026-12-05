@@ -100,6 +100,10 @@ bool VisualRenderer::init() {
     load_and_create(VisualShaderId::Mandelbrot2D);
     load_and_create(VisualShaderId::Mandelbrot3D);
     load_and_create(VisualShaderId::HalvorsenAttractor);
+    load_and_create(VisualShaderId::LorenzAttractor);
+    load_and_create(VisualShaderId::AizawaAttractor);
+    load_and_create(VisualShaderId::ThomasAttractor);
+    load_and_create(VisualShaderId::DadrasAttractor);
     load_and_create(VisualShaderId::AudioSphereEarth);
 
     // Geometry visuals (attractors, ...) draw lines and points over their

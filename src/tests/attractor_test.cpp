@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <set>
 #include <tuple>
+#include <vector>
 
 using sonividens::render::attractor_spec;
 using sonividens::render::AttractorKind;
@@ -46,8 +47,14 @@ struct Expectation {
     AttractorKind kind;
     double        min_lyapunov;
 };
+// Aizawa and Thomas are weakly chaotic (~0.1) even at their best, hence the
+// lower bars.
 const Expectation kExpect[] = {
     {AttractorKind::Halvorsen, 0.10},
+    {AttractorKind::Lorenz,    0.50},
+    {AttractorKind::Aizawa,    0.05},
+    {AttractorKind::Thomas,    0.05},
+    {AttractorKind::Dadras,    0.25},
 };
 
 double min_lyapunov_for(AttractorKind kind) {
@@ -88,26 +95,62 @@ void test_spec_is_consistent(const AttractorSpec& s) {
         check(v >= s.param_min && v <= s.param_max, s.name, "default/quiet/busy lie inside the band");
     }
     check(s.step > 0.0f && s.trail_spacing >= s.step, s.name, "trail spacing >= RK4 step");
+    // Leave the ring room to show trails twice the default length.
+    check(s.trail_time > 0.0f && s.trail_time / s.trail_spacing <= AttractorSystem::kTrailCapacity / 2 + 0.5f,
+          s.name, "default trail fits in half the trail ring");
     check(s.base_speed > 0.0f, s.name, "positive base speed");
     check(s.hue >= 0.0f && s.hue <= 1.0f, s.name, "hue in [0,1]");
 }
 
-void test_rk4_converges(const AttractorSpec& s) {
-    const Vec3f p0 = s.seed;
-    auto run = [&](float h, int n) {
-        Vec3f p = p0;
-        for (int i = 0; i < n; ++i) p = AttractorSystem::rk4_step(s, p, s.param_default, h);
-        return p;
-    };
-    // Measured at 5x the production step: at the step itself the truncation
-    // error is already below float round-off, which would mask the order.
-    const float h = s.step * 5.0f;
-    const Vec3f a = run(h, 40);
-    const Vec3f b = run(h * 0.5f, 80);
-    const Vec3f c = run(h * 0.25f, 160);
-    const float ratio = dist1(a, b) / std::max(dist1(b, c), 1e-12f);
-    std::printf("  %-10s RK4 error ratio per halving: %.1f (4th order => 16)\n", s.name, ratio);
-    check(ratio > 8.0f, s.name, "RK4 error shrinks ~16x per step halving");
+// `count` points on the attractor, `gap` production steps apart.
+std::vector<Vec3f> orbit_samples(const AttractorSpec& s, int count, int gap) {
+    Vec3f p = s.seed;
+    const int settle = static_cast<int>(s.settle_time / s.step);
+    for (int i = 0; i < settle; ++i) p = AttractorSystem::rk4_step(s, p, s.param_default, s.step);
+    std::vector<Vec3f> out;
+    for (int k = 0; k < count; ++k) {
+        for (int i = 0; i < gap; ++i) p = AttractorSystem::rk4_step(s, p, s.param_default, s.step);
+        out.push_back(p);
+    }
+    return out;
+}
+
+// Mean gap between one RK4 step of size h and two steps of h/2 (Richardson
+// estimate of the local error). For a 4th-order method it scales as h^5.
+double local_error(const AttractorSpec& s, const std::vector<Vec3f>& pts, float h) {
+    double sum = 0.0;
+    for (const Vec3f& p : pts) {
+        const Vec3f one  = AttractorSystem::rk4_step(s, p, s.param_default, h);
+        const Vec3f half = AttractorSystem::rk4_step(s, p, s.param_default, 0.5f * h);
+        const Vec3f two  = AttractorSystem::rk4_step(s, half, s.param_default, 0.5f * h);
+        sum += dist1(one, two);
+    }
+    return sum / static_cast<double>(pts.size());
+}
+
+void test_rk4_order(const AttractorSpec& s) {
+    const std::vector<Vec3f> pts = orbit_samples(s, 50, 200);
+    float scale = 0.0f;
+    for (const Vec3f& p : pts) scale = std::max({scale, std::fabs(p.x), std::fabs(p.y), std::fabs(p.z)});
+
+    // At the production step the local error should be down at float
+    // round-off (~2e-8 * scale per step).
+    const double at_step = local_error(s, pts, s.step);
+    check(at_step < 1e-6 * scale, s.name, "local error at the production step is negligible");
+
+    // To see the order, grow h until the error at h/2 stands clear of
+    // round-off; from there it must shrink ~32x per halving (h^5), where a
+    // 3rd-order method would give 16x.
+    float  h      = s.step;
+    double coarse = 0.0, fine = 0.0;
+    for (int i = 0; i < 12 && coarse == 0.0; ++i, h *= 2.0f) {
+        fine = local_error(s, pts, 0.5f * h);
+        if (fine > 3e-7 * scale) coarse = local_error(s, pts, h);
+    }
+    const double ratio = coarse / std::max(fine, 1e-30);
+    std::printf("  %-10s RK4 local error at step %.1e (scale %.1f); per halving near h=%.3f: %.1fx (h^5 => 32)\n",
+                s.name, at_step, scale, 0.5f * h, ratio);
+    check(ratio > 22.0 && ratio < 45.0, s.name, "RK4 local error shrinks ~32x per step halving");
 }
 
 void test_band_is_chaotic(const AttractorSpec& s) {
@@ -183,25 +226,39 @@ void test_points_spread(const AttractorSpec& s) {
             min_gap = std::min(min_gap, dist1(sys.lead(i), sys.lead(j)));
     check(min_gap > sys.radius() * 1e-3f, s.name, "leads do not synchronise onto one trajectory");
 
-    // Dust should cover the attractor: count occupied cells of a 12^3 grid
-    // spanning the dust's bounding box.
+    // Dust should lie on the attractor the trails trace, and spread over it
+    // rather than clump. Grid both into 12^3 cells of the trails' bounding box.
+    // (Whether the flow itself is chaotic is test_band_is_chaotic's job.)
     Vec3f lo {1e30f, 1e30f, 1e30f}, hi {-1e30f, -1e30f, -1e30f};
-    for (int p = 0; p < AttractorSystem::kDustCount; ++p) {
-        const Vec3f& q = sys.dust_point(p, 0);
-        lo = {std::min(lo.x, q.x), std::min(lo.y, q.y), std::min(lo.z, q.z)};
-        hi = {std::max(hi.x, q.x), std::max(hi.y, q.y), std::max(hi.z, q.z)};
+    for (int l = 0; l < AttractorSystem::kMaxLeads; ++l) {
+        for (std::size_t i = 0; i < sys.trail_size(); ++i) {
+            const Vec3f& q = sys.trail_point(l, i);
+            lo = {std::min(lo.x, q.x), std::min(lo.y, q.y), std::min(lo.z, q.z)};
+            hi = {std::max(hi.x, q.x), std::max(hi.y, q.y), std::max(hi.z, q.z)};
+        }
     }
     constexpr int G = 12;
-    std::set<std::tuple<int, int, int>> cells;
-    auto cell = [](float v, float a, float b) {
-        return std::clamp(static_cast<int>((v - a) / std::max(b - a, 1e-6f) * G), 0, G - 1);
+    auto cell = [&](const Vec3f& q) {
+        auto axis = [](float v, float a, float b) {
+            return std::clamp(static_cast<int>((v - a) / std::max(b - a, 1e-6f) * G), 0, G - 1);
+        };
+        return std::make_tuple(axis(q.x, lo.x, hi.x), axis(q.y, lo.y, hi.y), axis(q.z, lo.z, hi.z));
     };
-    for (int p = 0; p < AttractorSystem::kDustCount; ++p) {
-        const Vec3f& q = sys.dust_point(p, 0);
-        cells.insert({cell(q.x, lo.x, hi.x), cell(q.y, lo.y, hi.y), cell(q.z, lo.z, hi.z)});
+    std::set<std::tuple<int, int, int>> trail_cells, dust_cells;
+    for (int l = 0; l < AttractorSystem::kMaxLeads; ++l) {
+        for (std::size_t i = 0; i < sys.trail_size(); ++i) trail_cells.insert(cell(sys.trail_point(l, i)));
     }
-    std::printf("  %-10s dust occupies %zu of %d grid cells\n", s.name, cells.size(), G * G * G);
-    check(cells.size() > 200, s.name, "dust spreads over the attractor instead of a single loop");
+    int on_trails = 0;
+    for (int p = 0; p < AttractorSystem::kDustCount; ++p) {
+        const auto c = cell(sys.dust_point(p, 0));
+        dust_cells.insert(c);
+        on_trails += trail_cells.count(c) > 0 ? 1 : 0;
+    }
+    const double coverage = static_cast<double>(dust_cells.size()) / static_cast<double>(trail_cells.size());
+    std::printf("  %-10s dust covers %zu of the %zu grid cells the trails visit (%.0f%%)\n", s.name,
+                dust_cells.size(), trail_cells.size(), coverage * 100.0);
+    check(on_trails > AttractorSystem::kDustCount * 95 / 100, s.name, "dust lies on the attractor the trails trace");
+    check(coverage > 0.3, s.name, "dust spreads over the attractor instead of clumping");
 }
 
 void test_determinism_and_controls(const AttractorSpec& s) {
@@ -225,6 +282,41 @@ void test_determinism_and_controls(const AttractorSpec& s) {
     check(a.param() == s.param_min, s.name, "parameter clamped low");
 }
 
+void test_lorenz_equations() {
+    const AttractorSpec& s = attractor_spec(AttractorKind::Lorenz);
+    const Vec3f d = s.derivative({1.0f, 2.0f, 3.0f}, 28.0f);
+    check(near(d.x, 10.0f * (2.0f - 1.0f), 1e-4f), s.name, "dx/dt");
+    check(near(d.y, 1.0f * (28.0f - 3.0f) - 2.0f, 1e-4f), s.name, "dy/dt");
+    check(near(d.z, 1.0f * 2.0f - 8.0f / 3.0f * 3.0f, 1e-4f), s.name, "dz/dt");
+}
+
+void test_aizawa_equations() {
+    const AttractorSpec& s = attractor_spec(AttractorKind::Aizawa);
+    const float x = 0.5f, y = -0.25f, z = 1.0f, e = 0.155f;
+    const Vec3f d = s.derivative({x, y, z}, e);
+    check(near(d.x, (z - 0.7f) * x - 3.5f * y, 1e-5f), s.name, "dx/dt");
+    check(near(d.y, 3.5f * x + (z - 0.7f) * y, 1e-5f), s.name, "dy/dt");
+    check(near(d.z, 0.6f + 0.95f * z - z * z * z / 3.0f - (x * x + y * y) * (1.0f + e * z) + 0.1f * z * x * x * x, 1e-5f),
+          s.name, "dz/dt");
+}
+
+void test_thomas_equations() {
+    const AttractorSpec& s = attractor_spec(AttractorKind::Thomas);
+    const Vec3f d = s.derivative({0.5f, 1.0f, -2.0f}, 0.05f);
+    check(near(d.x, std::sin(1.0f) - 0.05f * 0.5f, 1e-6f), s.name, "dx/dt");
+    check(near(d.y, std::sin(-2.0f) - 0.05f * 1.0f, 1e-6f), s.name, "dy/dt");
+    check(near(d.z, std::sin(0.5f) - 0.05f * -2.0f, 1e-6f), s.name, "dz/dt");
+}
+
+void test_dadras_equations() {
+    const AttractorSpec& s = attractor_spec(AttractorKind::Dadras);
+    const float x = 1.0f, y = -2.0f, z = 0.5f, c = 1.9f;
+    const Vec3f d = s.derivative({x, y, z}, c);
+    check(near(d.x, y - 3.0f * x + 2.7f * y * z, 1e-5f), s.name, "dx/dt");
+    check(near(d.y, c * y - x * z + z, 1e-5f), s.name, "dy/dt");
+    check(near(d.z, 2.0f * x * y - 9.0f * z, 1e-5f), s.name, "dz/dt");
+}
+
 void test_halvorsen_equations() {
     const AttractorSpec& s = attractor_spec(AttractorKind::Halvorsen);
     const Vec3f p {1.0f, -2.0f, 0.5f};
@@ -239,12 +331,16 @@ void test_halvorsen_equations() {
 
 int main() {
     test_halvorsen_equations();
+    test_lorenz_equations();
+    test_aizawa_equations();
+    test_thomas_equations();
+    test_dadras_equations();
     for (int k = 0; k < kAttractorKindCount; ++k) {
         const AttractorSpec& s = attractor_spec(static_cast<AttractorKind>(k));
         std::printf("[%s]\n", s.name);
         check(static_cast<int>(s.kind) == k, s.name, "spec table is in enum order");
         test_spec_is_consistent(s);
-        test_rk4_converges(s);
+        test_rk4_order(s);
         test_band_is_chaotic(s);
         test_reset(s);
         test_long_run(s);

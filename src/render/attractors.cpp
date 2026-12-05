@@ -29,19 +29,122 @@ Vec3f halvorsen(const Vec3f& p, float a) {
     };
 }
 
+// --- Lorenz ----------------------------------------------------------------
+//   dx/dt = sigma*(y - x),  dy/dt = x*(rho - z) - y,  dz/dt = x*y - beta*z
+// sigma = 10, beta = 8/3, rho modulated. Chaotic (Lyapunov ~0.83-1.06)
+// throughout [26, 36]; the periodic windows start far higher (rho ~ 99).
+Vec3f lorenz(const Vec3f& p, float rho) {
+    constexpr float sigma = 10.0f;
+    constexpr float beta  = 8.0f / 3.0f;
+    return {sigma * (p.y - p.x), p.x * (rho - p.z) - p.y, p.x * p.y - beta * p.z};
+}
+
+// --- Aizawa ----------------------------------------------------------------
+//   dx/dt = (z - b)*x - d*y
+//   dy/dt = d*x + (z - b)*y
+//   dz/dt = c + a*z - z^3/3 - (x^2 + y^2)*(1 + e*z) + f*z*x^3
+// a = 0.95, b = 0.7, c = 0.6, d = 3.5, f = 0.1, e modulated. Aizawa is
+// fragile: every parameter has periodic windows near the textbook values
+// (a = 0.94 and 0.97, e = 0.175 and 0.26, ...). e in [0.146, 0.169] is
+// chaotic at 0.001 resolution from two seeds (Lyapunov >= 0.09).
+Vec3f aizawa(const Vec3f& p, float e) {
+    constexpr float a = 0.95f, b = 0.7f, c = 0.6f, d = 3.5f, f = 0.1f;
+    const float zb = p.z - b;
+    return {
+        zb * p.x - d * p.y,
+        d * p.x + zb * p.y,
+        c + a * p.z - p.z * p.z * p.z / 3.0f - (p.x * p.x + p.y * p.y) * (1.0f + e * p.z) + f * p.z * p.x * p.x * p.x,
+    };
+}
+
+// --- Thomas ----------------------------------------------------------------
+//   dx/dt = sin(y) - b*x   (and cyclic permutations)
+// The classic b ~ 0.208 is only weakly chaotic and sits among periodic
+// orbits (b = 0.19, 0.20, 0.205 measure Lyapunov ~0). Small b gives robust
+// "labyrinth chaos": points wander a 3D lattice of channels. b in
+// [0.045, 0.066] is chaotic at 0.0005 resolution from three seeds over
+// 12000 time units (Lyapunov >= 0.076); b ~ 0.044 is only marginally so.
+Vec3f thomas(const Vec3f& p, float b) {
+    return {std::sin(p.y) - b * p.x, std::sin(p.z) - b * p.y, std::sin(p.x) - b * p.z};
+}
+
+// --- Dadras ----------------------------------------------------------------
+//   dx/dt = y - a*x + b*y*z,  dy/dt = c*y - x*z + z,  dz/dt = d*x*y - e*z
+// a = 3, b = 2.7, d = 2, e = 9, c modulated. Periodic window at
+// c ~ 1.830-1.842 and no chaos below ~1.55; c in [1.86, 2.30] is chaotic at
+// 0.004 resolution from two seeds (Lyapunov >= 0.42).
+Vec3f dadras(const Vec3f& p, float c) {
+    constexpr float a = 3.0f, b = 2.7f, d = 2.0f, e = 9.0f;
+    return {p.y - a * p.x + b * p.y * p.z, c * p.y - p.x * p.z + p.z, d * p.x * p.y - e * p.z};
+}
+
 const AttractorSpec kSpecs[kAttractorKindCount] = {
     {
         /*kind*/ AttractorKind::Halvorsen, /*name*/ "halvorsen", /*param_name*/ "a",
         /*param_default*/ 1.40f, /*min*/ 1.30f, /*max*/ 1.55f,
         /*quiet*/ 1.55f, /*busy*/ 1.30f,
         /*seed*/ {-5.0f, 0.0f, 0.0f}, /*seed_jitter*/ 0.5f, /*settle_time*/ 40.0f,
-        /*step*/ 0.004f, /*trail_spacing*/ 0.01f,
+        /*step*/ 0.004f, /*trail_spacing*/ 0.01f, /*trail_time*/ 50.0f,
         /*base_speed*/ 0.55f, /*bass_speed*/ 1.9f, /*onset_speed*/ 0.8f,
         /*escape_limit*/ 40.0f,
         /*up_axis*/ {1.0f, 1.0f, 1.0f}, /*view_tilt*/ 0.85f,
         /*boundary_normal*/ {1.0f, 1.0f, 1.0f}, /*spark_both_ways*/ false,
         /*hue*/ 0.655f,
         /*derivative*/ &halvorsen,
+    },
+    {
+        AttractorKind::Lorenz, "lorenz", "rho",
+        /*param_default*/ 28.0f, /*min*/ 26.0f, /*max*/ 36.0f,
+        /*quiet*/ 28.0f, /*busy*/ 36.0f,
+        /*seed*/ {1.0f, 1.0f, 20.0f}, /*seed_jitter*/ 2.0f, /*settle_time*/ 10.0f,
+        /*step*/ 0.003f, /*trail_spacing*/ 0.003f, /*trail_time*/ 15.0f,
+        /*base_speed*/ 0.35f, /*bass_speed*/ 1.0f, /*onset_speed*/ 0.4f,
+        /*escape_limit*/ 300.0f,
+        /*up_axis*/ {0.0f, 0.0f, 1.0f}, /*view_tilt*/ 0.30f,
+        // Sparks mark every switch between the two wings.
+        /*boundary_normal*/ {1.0f, 0.0f, 0.0f}, /*spark_both_ways*/ true,
+        /*hue*/ 0.06f,
+        &lorenz,
+    },
+    {
+        AttractorKind::Aizawa, "aizawa", "e",
+        /*param_default*/ 0.155f, /*min*/ 0.146f, /*max*/ 0.169f,
+        /*quiet*/ 0.165f, /*busy*/ 0.148f,
+        /*seed*/ {0.1f, 0.0f, 0.0f}, /*seed_jitter*/ 0.05f, /*settle_time*/ 50.0f,
+        /*step*/ 0.008f, /*trail_spacing*/ 0.016f, /*trail_time*/ 80.0f,
+        /*base_speed*/ 1.2f, /*bass_speed*/ 3.0f, /*onset_speed*/ 1.2f,
+        /*escape_limit*/ 20.0f,
+        /*up_axis*/ {0.0f, 0.0f, 1.0f}, /*view_tilt*/ 0.35f,
+        // Sparks when a point rises through the middle of the sphere.
+        /*boundary_normal*/ {0.0f, 0.0f, 1.0f}, /*spark_both_ways*/ false,
+        /*hue*/ 0.50f,
+        &aizawa,
+    },
+    {
+        AttractorKind::Thomas, "thomas", "b",
+        /*param_default*/ 0.055f, /*min*/ 0.045f, /*max*/ 0.066f,
+        /*quiet*/ 0.066f, /*busy*/ 0.045f,
+        /*seed*/ {0.1f, 0.0f, 0.0f}, /*seed_jitter*/ 0.5f, /*settle_time*/ 200.0f,
+        /*step*/ 0.1f, /*trail_spacing*/ 0.1f, /*trail_time*/ 400.0f,
+        /*base_speed*/ 8.0f, /*bass_speed*/ 16.0f, /*onset_speed*/ 6.0f,
+        /*escape_limit*/ 40.0f,   // |x| <= 1/b < 25 for every b in the band
+        /*up_axis*/ {1.0f, 1.0f, 1.0f}, /*view_tilt*/ 0.60f,
+        /*boundary_normal*/ {1.0f, 1.0f, 1.0f}, /*spark_both_ways*/ false,
+        /*hue*/ 0.30f,
+        &thomas,
+    },
+    {
+        AttractorKind::Dadras, "dadras", "c",
+        /*param_default*/ 1.90f, /*min*/ 1.86f, /*max*/ 2.30f,
+        /*quiet*/ 1.90f, /*busy*/ 2.30f,
+        /*seed*/ {1.0f, 1.0f, 0.0f}, /*seed_jitter*/ 0.5f, /*settle_time*/ 30.0f,
+        /*step*/ 0.008f, /*trail_spacing*/ 0.01f, /*trail_time*/ 50.0f,
+        /*base_speed*/ 1.4f, /*bass_speed*/ 4.0f, /*onset_speed*/ 1.6f,
+        /*escape_limit*/ 150.0f,
+        /*up_axis*/ {0.0f, 0.0f, 1.0f}, /*view_tilt*/ 0.45f,
+        /*boundary_normal*/ {1.0f, 0.0f, 0.0f}, /*spark_both_ways*/ true,
+        /*hue*/ 0.88f,
+        &dadras,
     },
 };
 
@@ -245,18 +348,23 @@ void AttractorSystem::update_framing(float blend) {
     const double inv = 1.0 / kDustCount;
     const Vec3f  c {static_cast<float>(sx * inv), static_cast<float>(sy * inv), static_cast<float>(sz * inv)};
 
-    // Mean + 2 sigma of the distance from the centre: robust to stragglers.
-    double d_sum = 0.0, d_sq = 0.0;
-    for (int p = 0; p < kDustCount; ++p) {
-        const Vec3f& q  = dust_point(p, 0);
-        const double dx = q.x - c.x, dy = q.y - c.y, dz = q.z - c.z;
-        const double d  = std::sqrt(dx * dx + dy * dy + dz * dz);
-        d_sum += d;
-        d_sq  += d * d;
+    // Radius: 99th percentile of the distance from the centre over the dust
+    // and a subsample of every trail. The dust alone under-frames attractors
+    // whose dust crowds a dense core (Dadras) while the trails still reach
+    // the rarely visited outskirts.
+    framing_dist_.clear();
+    auto add = [&](const Vec3f& q) {
+        const float dx = q.x - c.x, dy = q.y - c.y, dz = q.z - c.z;
+        framing_dist_.push_back(std::sqrt(dx * dx + dy * dy + dz * dz));
+    };
+    for (int p = 0; p < kDustCount; ++p) add(dust_point(p, 0));
+    constexpr std::size_t kTrailStride = 40;
+    for (int l = 0; l < kMaxLeads; ++l) {
+        for (std::size_t i = 0; i < trail_count_; i += kTrailStride) add(trail_point(l, i));
     }
-    const double mean = d_sum * inv;
-    const double var  = std::max(0.0, d_sq * inv - mean * mean);
-    const float  r    = static_cast<float>(mean + 2.0 * std::sqrt(var));
+    const auto k = framing_dist_.begin() + static_cast<std::ptrdiff_t>(framing_dist_.size() * 99 / 100);
+    std::nth_element(framing_dist_.begin(), k, framing_dist_.end());
+    const float r = *k;
 
     blend = std::clamp(blend, 0.0f, 1.0f);
     center_.x += (c.x - center_.x) * blend;

@@ -96,6 +96,10 @@ std::string_view VisualizerDirector::shader_name(VisualShaderId shader) {
         case VisualShaderId::Mandelbrot2D:  return "mandelbrot_2d";
         case VisualShaderId::Mandelbrot3D:  return "mandelbrot_3d";
         case VisualShaderId::HalvorsenAttractor: return "halvorsen_attractor";
+        case VisualShaderId::LorenzAttractor:    return "lorenz_attractor";
+        case VisualShaderId::AizawaAttractor:    return "aizawa_attractor";
+        case VisualShaderId::ThomasAttractor:    return "thomas_attractor";
+        case VisualShaderId::DadrasAttractor:    return "dadras_attractor";
     }
     return "audio_sphere_transparent";
 }
@@ -114,7 +118,11 @@ std::string_view VisualizerDirector::shader_path(VisualShaderId shader) {
         case VisualShaderId::Mandelbrot2D:  return "assets/shaders/mandelbrot_2d.frag";
         case VisualShaderId::Mandelbrot3D:  return "assets/shaders/mandelbrot_3d.frag";
         // Geometry visuals share one backdrop; GeometryVisuals draws the rest.
-        case VisualShaderId::HalvorsenAttractor: return "assets/shaders/line_art_backdrop.frag";
+        case VisualShaderId::HalvorsenAttractor:
+        case VisualShaderId::LorenzAttractor:
+        case VisualShaderId::AizawaAttractor:
+        case VisualShaderId::ThomasAttractor:
+        case VisualShaderId::DadrasAttractor:    return "assets/shaders/line_art_backdrop.frag";
     }
     return "assets/shaders/audio_sphere_transparent.frag";
 }
@@ -131,7 +139,11 @@ VisualShaderId next_shader(VisualShaderId current) {
         case VisualShaderId::PlasmaField:            return VisualShaderId::Mandelbrot2D;
         case VisualShaderId::Mandelbrot2D:           return VisualShaderId::Mandelbrot3D;
         case VisualShaderId::Mandelbrot3D:           return VisualShaderId::HalvorsenAttractor;
-        case VisualShaderId::HalvorsenAttractor:     return VisualShaderId::AudioSphereEarth;
+        case VisualShaderId::HalvorsenAttractor:     return VisualShaderId::LorenzAttractor;
+        case VisualShaderId::LorenzAttractor:        return VisualShaderId::AizawaAttractor;
+        case VisualShaderId::AizawaAttractor:        return VisualShaderId::ThomasAttractor;
+        case VisualShaderId::ThomasAttractor:        return VisualShaderId::DadrasAttractor;
+        case VisualShaderId::DadrasAttractor:        return VisualShaderId::AudioSphereEarth;
         case VisualShaderId::AudioSphereEarth:       return VisualShaderId::AudioSphereTransparent;
     }
     return VisualShaderId::AudioSphereTransparent;
@@ -150,7 +162,11 @@ VisualShaderId prev_shader(VisualShaderId current) {
         case VisualShaderId::Mandelbrot2D:           return VisualShaderId::PlasmaField;
         case VisualShaderId::Mandelbrot3D:           return VisualShaderId::Mandelbrot2D;
         case VisualShaderId::HalvorsenAttractor:     return VisualShaderId::Mandelbrot3D;
-        case VisualShaderId::AudioSphereEarth:       return VisualShaderId::HalvorsenAttractor;
+        case VisualShaderId::LorenzAttractor:        return VisualShaderId::HalvorsenAttractor;
+        case VisualShaderId::AizawaAttractor:        return VisualShaderId::LorenzAttractor;
+        case VisualShaderId::ThomasAttractor:        return VisualShaderId::AizawaAttractor;
+        case VisualShaderId::DadrasAttractor:        return VisualShaderId::ThomasAttractor;
+        case VisualShaderId::AudioSphereEarth:       return VisualShaderId::DadrasAttractor;
     }
     return VisualShaderId::AudioSphereTransparent;
 }

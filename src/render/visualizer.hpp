@@ -22,6 +22,10 @@ enum class VisualShaderId {
     Mandelbrot2D,
     Mandelbrot3D,
     HalvorsenAttractor,
+    LorenzAttractor,
+    AizawaAttractor,
+    ThomasAttractor,
+    DadrasAttractor,
     AudioSphereEarth
 };
 

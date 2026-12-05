@@ -8,9 +8,8 @@
 namespace sonividens::render {
 namespace {
 
-constexpr float kFill          = 0.82f;  // fraction of the unit sphere the attractor fills
+constexpr float kFill          = 0.88f;  // radius on screen of the 99th-percentile distance (unit sphere = 1)
 constexpr int   kDefaultLeads  = 5;      // as in the Music of Mathematics animation
-constexpr int   kDefaultTrail  = 5000;   // trail samples drawn per lead
 
 float approach(float current, float target, float rate, float dt) {
     return current + (target - current) * (1.0f - std::exp(-rate * dt));
@@ -119,7 +118,8 @@ void AttractorVisual::build(const VisualUniforms& u) {
 
     // Lead trails, oldest -> newest so age runs 1 -> 0 along each strip.
     const std::size_t total = system_.trail_size();
-    const std::size_t n     = std::min<std::size_t>(total, kDefaultTrail);
+    const std::size_t want  = static_cast<std::size_t>(system_.spec().trail_time / system_.spec().trail_spacing);
+    const std::size_t n     = std::min(total, want);
     const float       inv   = n > 1 ? 1.0f / static_cast<float>(n - 1) : 0.0f;
     for (int l = 0; l < leads; ++l) {
         first = vertices_.size();
@@ -181,6 +181,10 @@ bool GeometryVisuals::init(unsigned int line_art_program) {
 std::optional<AttractorKind> GeometryVisuals::attractor_kind(VisualShaderId id) {
     switch (id) {
         case VisualShaderId::HalvorsenAttractor: return AttractorKind::Halvorsen;
+        case VisualShaderId::LorenzAttractor:    return AttractorKind::Lorenz;
+        case VisualShaderId::AizawaAttractor:    return AttractorKind::Aizawa;
+        case VisualShaderId::ThomasAttractor:    return AttractorKind::Thomas;
+        case VisualShaderId::DadrasAttractor:    return AttractorKind::Dadras;
         default:                                 return std::nullopt;
     }
 }
