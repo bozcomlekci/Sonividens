@@ -25,6 +25,7 @@ g++ -std=c++20 -Wall -Wextra -Wpedantic -Isrc \
   src/render/epicycles.cpp src/render/harmonograph.cpp src/render/pendulum_fan.cpp \
   src/render/math_visuals.cpp src/render/live_controls.cpp \
   src/render/reaction_diffusion.cpp src/render/field_texture.cpp src/render/field_visuals.cpp \
+  src/render/spectrum_history.cpp \
   -lopengl32 -luser32 -lgdi32 -lole32 -lmmdevapi -o sonividens
 ```
 
@@ -85,12 +86,17 @@ The math visuals (`fourier_epicycles`, `harmonograph`, `pendulum_fan`) share the
 
 ### Field visuals (texture pass)
 
-For any id where `FieldVisuals::handles(id)` is true, `VisualRenderer` calls `FieldVisuals::prepare` just before drawing the fullscreen quad. It steps that visual's simulation on the CPU, uploads it to a one-channel `FieldTexture` (`render/field_texture.cpp`: texture unit 0, linear filtering; the GL 1.1 texture calls need no function loading) and sets the visual's own uniforms. The renderer unbinds the texture after the draw. Like the geometry visuals, each is created the first time it is shown.
+For any id where `FieldVisuals::handles(id)` is true, `VisualRenderer` calls `FieldVisuals::prepare` just before drawing the fullscreen quad. It updates that visual's field on the CPU (a simulation, or the spectrum's history), uploads it to a one-channel `FieldTexture` (`render/field_texture.cpp`: texture unit 0, linear filtering; the GL 1.1 texture calls need no function loading) and sets the visual's own uniforms. The renderer unbinds the texture after the draw. Like the geometry visuals, each is created the first time it is shown.
 
 `reaction_diffusion` is the first. `GrayScott` (`render/reaction_diffusion.cpp`, portable) runs Karl Sims' discrete Gray–Scott model on a 256×144 grid with closed edges, and `advect()` adds the slow zoom and swirl that keep the pattern flowing outward. `assets/shaders/reaction_diffusion.frag` smooths the texture with a cubic B-spline and lights it as a height field.
 - **Regimes:** `regime_rates(s)` is the path the music sweeps, spots (s = 0) to worms to coral (s = 1). Keep the rates inside `GrayScott`'s clamp band: outside it, the explicit step can blow up or the pattern dies out.
 - **Speed:** B decays toward zero away from the pattern, and its tail used to sink into denormal floats, which made a frame 2.6× slower; `step_row` flushes it below `kFlush`. The row update takes restrict pointers so it vectorizes. Each frame's iterations stop at a 5 ms budget, and while the pattern grows in from its seeds, the rest of the budget goes to extra iterations, so no build stalls a frame.
 - **Tests:** `sonividens_pattern_visuals_test` checks the mass balance (diffusion conserves A + B with closed edges), the flush, the advection's direction, and that every point on the regime path stays alive and that spots and coral look like themselves.
+
+`spectrum_ridgeline` keeps the spectrum's recent history instead of a simulation. `SpectrumHistory` (`render/spectrum_history.cpp`, portable) is a ring of 128 rows of 256 byte heights, one ridge per row. Each new ridge rewrites a single texture row (`FieldTexture::upload_row`), and `u_head` tells the shader which row is the newest. `assets/shaders/spectrum_ridgeline.frag` walks the ridges front to back, drawing each one's line and then its opaque body, starting from the first ridge whose crest can reach the pixel.
+- **Ridge shape:** the bands are mirrored about the middle (bass in the centre) and joined by a Catmull-Rom spline, clamped between the two bands it joins. Unclamped, the spline overshoots beside a plateau and notches the bass peak. The noise multiplies the ridge, so a quiet row stays nearly flat.
+- **Controls:** `- =` set the number of lines (64 × the trail scale, 16 – 128), so `describe_controls()` prints `lines N` for it instead of the trail length.
+- **Tests:** `sonividens_pattern_visuals_test` checks the ring's order and the ridge's shape, including smoothness across the middle, which a clamped index in place of the mirror would break, and the noise's bounds.
 
 `Window` queues `WM_KEYDOWN` virtual keys (`was_key_pressed`) and `WM_CHAR` characters (`was_char_typed`, used for punctuation so it follows the keyboard layout). App calls `clear_input()` at the end of every frame, so a key nothing handles is dropped and never fires later. `AttractorSystem` integrates any spec with RK4. Keep each parameter band chaotic: Halvorsen with `a ≳ 1.65` is periodic, not chaotic. `sonividens_attractor_test` measures the Lyapunov exponent across every band, and a new kind needs an entry in its `kExpect` table.
 

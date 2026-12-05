@@ -7,9 +7,11 @@
 
 #include "render/field_texture.hpp"
 #include "render/reaction_diffusion.hpp"
+#include "render/spectrum_history.hpp"
 #include "render/visual_util.hpp"
 #include "render/visualizer.hpp"
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <random>
@@ -66,6 +68,43 @@ private:
     int    grow_left_    = 0;     // extra iterations still owed while the pattern grows in
 };
 
+// The spectrum's recent history as stacked ridgelines, the newest at the
+// front, receding with mild perspective; each ridge hides the ones behind
+// it (render/spectrum_history.*, assets/shaders/spectrum_ridgeline.frag).
+//   spectrum   -> each new ridge: bass in the middle, highs toward the ends
+//   highs      -> how jagged the new ridges are
+//   beat       -> the front ridges swell and flash (in the shader)
+//   bass       -> a glow on the horizon (in the shader)
+// Controls: - = number of lines (16 - 128), , . scroll speed, C palette.
+class SpectrumRidgelineVisual {
+public:
+    static constexpr int   kDefaultLines  = 64;
+    static constexpr int   kMinLines      = 16;
+    static constexpr float kRowsPerSecond = 24.0f;  // new ridges at speed 1x
+    static constexpr float kHue           = 0.55f;  // pale ice blue
+
+    // Lines shown for these controls: kDefaultLines scaled by the trail
+    // setting, 16 - 128.
+    static int line_count(const GeometryControls& c);
+
+    // Adds the ridges due this frame, binds the history to texture unit 0
+    // and sets the shader's uniforms on `program`, which must be in use.
+    void prepare(const VisualUniforms& u, unsigned int program);
+    const SpectrumHistory& history() const { return history_; }
+
+private:
+    using Bins = std::array<float, audio::kSpectrumBarCount>;
+
+    SpectrumHistory history_;
+    FieldTexture    texture_;
+    Bins            smooth_ {};    // the spectrum, lightly smoothed
+    Bins            previous_ {};  // ... as it was last frame
+    Bins            bins_ {};      // scratch: one new ridge's spectrum
+    bool            has_time_  = false;
+    double          last_time_ = 0.0;
+    float           phase_     = 0.0f;  // rows' worth of travel since the newest ridge arrived
+};
+
 class FieldVisuals {
 public:
     static bool handles(VisualShaderId id);
@@ -77,6 +116,7 @@ public:
 
 private:
     std::unique_ptr<ReactionDiffusionVisual> reaction_;
+    std::unique_ptr<SpectrumRidgelineVisual> ridgeline_;
 };
 
 } // namespace sonividens::render

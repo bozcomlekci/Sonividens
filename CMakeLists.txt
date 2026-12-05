@@ -29,6 +29,7 @@ add_executable(sonividens
   src/render/reaction_diffusion.cpp
   src/render/field_texture.cpp
   src/render/field_visuals.cpp
+  src/render/spectrum_history.cpp
   src/core/scheduler.cpp
   src/game/command.cpp
   src/game/scoring.cpp
@@ -82,6 +83,7 @@ if (SONIVIDENS_BUILD_TESTS)
   add_executable(sonividens_pattern_visuals_test
     src/tests/pattern_visuals_test.cpp
     src/render/reaction_diffusion.cpp
+    src/render/spectrum_history.cpp
   )
   target_include_directories(sonividens_pattern_visuals_test PRIVATE src)
 

@@ -281,3 +281,41 @@ A bass hit (`visual_util::HitDetector`) changes the figure, ratio or pendulum fa
 - [ ] `,` / `.` speed up and slow down the growth; `C` cycles the palettes; `T` stops the swirl; `[` / `]` log `reaction_diffusion ignores [ ]`.
 - [ ] `B` (background off) leaves only the pattern on the desktop.
 - [ ] Frame rate stays at 60 FPS on this visual.
+
+## Field visual: spectrum ridgeline (added 2026-12-05)
+
+`spectrum_ridgeline` follows `reaction_diffusion` in the ←/→ cycle. It shows the last few seconds of the spectrum as 64 stacked ridgelines in mild perspective. Each ridge is one moment's spectrum, mirrored with the bass in the middle and broken into jagged peaks, and its dark body hides the ridges behind it. New ridges rise in at the front and scroll back; the beat swells and flashes the front rows. It is the second visual on the texture path: the CPU keeps the history as a ring of texture rows and rewrites one row per new ridge.
+
+### Files added
+- `src/render/spectrum_history.{hpp,cpp}`: `SpectrumHistory`, portable. The ring of ridge rows, the ridge profile (mirrored bands joined by a clamped Catmull-Rom spline, compressed, under an envelope) and the noise that breaks it into peaks.
+- `assets/shaders/spectrum_ridgeline.frag`
+- `docs/previews/spectrum_ridgeline.jpg`
+
+### Files updated
+- `src/render/field_visuals.{hpp,cpp}`: `SpectrumRidgelineVisual`: the spectrum smoothing, the scroll, the row uploads and the uniforms. `FieldVisuals` handles both field visuals.
+- `src/render/visualizer.{hpp,cpp}`: the new id, between `reaction_diffusion` and `audio_sphere_earth`.
+- `src/render/renderer.cpp`: loads the shader.
+- `src/render/live_controls.{hpp,cpp}`: the ridgeline takes `- =` (the number of lines, 16 – 128), `, .` (scroll speed), `C` and `0`, and ignores `[ ]` and `T`. The console line shows `lines N` in place of the trail length.
+- `src/app.cpp`: the note for keys pressed on a visual without controls now names the field visuals.
+- `src/tests/pattern_visuals_test.cpp`: history tests.
+- `CMakeLists.txt` (the new source in the app and in `sonividens_pattern_visuals_test`), `README.md`, `SHADERS.md`, `CLAUDE.md`
+
+### Verification
+- `sonividens_pattern_visuals_test` passes, and so do the math visuals, attractor, FFT and analyzer tests.
+- The history tests fail when the code is deliberately broken, in each of nine ways: the ring read backwards, a clamped index in place of the mirror, no compression, no envelope, no clamp on the spline, a linear bin spread, additive noise, jitter ignored, no flat start.
+- Speed: a new ridge takes under 20 µs on the CPU even unoptimized, and 24 arrive a second at 1×.
+- It renders headlessly under Mesa with no GL errors:
+  - in every palette (rainbow colours by frequency)
+  - with 16 and 128 lines
+  - at speed 4×
+  - with the background off: 80% of the pixels are exactly the colour key, with no blended fringe
+- The changed files pass the MinGW syntax check against the Windows headers, with the two existing default-argument errors patched out locally, as before. That check also fails on `src/main.cpp`, unchanged since v1: it spells `__declspec` with one underscore (`_declspec`), which MSVC accepts and this MinGW does not.
+- **Not yet done:** an MSVC build and a check on a real Windows GPU. `dist/` has **not** been rebuilt.
+
+### Manual smoke checklist
+- [ ] → from `reaction_diffusion` shows `spectrum_ridgeline`: a stack of near-flat lines that rises with the music.
+- [ ] Bass makes the central peak; hi-hats and cymbals raise the sides and make the peaks jagged.
+- [ ] The ridges scroll back smoothly, and the front rows swell on the beat.
+- [ ] `-` / `=` change the number of lines (the console shows `lines N`); `,` / `.` the scroll speed; `C` cycles the palettes; `[` / `]` log `spectrum_ridgeline ignores [ ]`.
+- [ ] `B` (background off) leaves only the lines on the desktop, with nearer ridges still hiding the ones behind.
+- [ ] Frame rate stays at 60 FPS on this visual, at 128 lines too.

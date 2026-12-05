@@ -125,16 +125,70 @@ void ReactionDiffusionVisual::prepare(const VisualUniforms& u, unsigned int prog
     set_uniform(program, "u_paletteRainbow", palette.rainbow ? 1.0f : 0.0f);
 }
 
+// --- SpectrumRidgelineVisual -------------------------------------------------
+
+int SpectrumRidgelineVisual::line_count(const GeometryControls& c) {
+    const int n = static_cast<int>(std::lround(static_cast<float>(kDefaultLines) * c.trail_scale()));
+    return std::clamp(n, kMinLines, SpectrumHistory::kRows);
+}
+
+void SpectrumRidgelineVisual::prepare(const VisualUniforms& u, unsigned int program) {
+    const float dt = visual_util::frame_dt(has_time_, last_time_, u.time_seconds);
+
+    // The spectrum, lightly smoothed so that successive ridges flow into
+    // each other.
+    previous_ = smooth_;
+    for (std::size_t b = 0; b < smooth_.size(); ++b) {
+        const float target = u.spectrum[b];
+        smooth_[b]         = approach(smooth_[b], target, target > smooth_[b] ? 30.0f : 12.0f, dt);
+    }
+    if (!texture_.ready()) {
+        texture_.upload(history_.data(), SpectrumHistory::kColumns, SpectrumHistory::kRows, false);
+    }
+
+    // New ridges arrive at a steady rate. Several in one frame (at high
+    // speed) are spread between last frame's spectrum and this one's.
+    const float travel = kRowsPerSecond * u.geometry.speed_scale() * dt;
+    const float jitter = 0.2f + 0.8f * u.high_energy;
+    phase_ += travel;
+    for (int pushes = 0; phase_ >= 1.0f; ++pushes) {
+        phase_ -= 1.0f;
+        if (pushes == SpectrumHistory::kRows) {
+            phase_ = std::fmod(phase_, 1.0f);
+            break;
+        }
+        const float back = std::clamp(phase_ / travel, 0.0f, 1.0f);  // how far back in this frame it belongs
+        for (std::size_t b = 0; b < bins_.size(); ++b) bins_[b] = smooth_[b] + (previous_[b] - smooth_[b]) * back;
+        history_.push(bins_.data(), static_cast<int>(bins_.size()), jitter);
+        texture_.upload_row(history_.slot(0), history_.row(0));
+    }
+    texture_.bind();
+
+    const LinePalette palette = visual_util::palette_for(u.geometry, kHue, 0.0f);
+    gl::glUniform2f(gl::glGetUniformLocation(program, "u_fieldSize"), static_cast<float>(SpectrumHistory::kColumns),
+                    static_cast<float>(SpectrumHistory::kRows));
+    set_uniform(program, "u_head", static_cast<float>(history_.slot(0)));
+    set_uniform(program, "u_lines", static_cast<float>(line_count(u.geometry)));
+    set_uniform(program, "u_phase", phase_);
+    set_uniform(program, "u_ridgeWidth", SpectrumHistory::kRidgeWidth);
+    set_uniform(program, "u_paletteHue", palette.hue_base);
+    set_uniform(program, "u_paletteSat", palette.saturation);
+    set_uniform(program, "u_paletteRainbow", palette.rainbow ? 1.0f : 0.0f);
+}
+
 // --- FieldVisuals ------------------------------------------------------------
 
 bool FieldVisuals::handles(VisualShaderId id) {
-    return id == VisualShaderId::ReactionDiffusion;
+    return id == VisualShaderId::ReactionDiffusion || id == VisualShaderId::SpectrumRidgeline;
 }
 
 void FieldVisuals::prepare(VisualShaderId id, const VisualUniforms& u, unsigned int program) {
     if (id == VisualShaderId::ReactionDiffusion) {
         if (!reaction_) reaction_ = std::make_unique<ReactionDiffusionVisual>();
         reaction_->prepare(u, program);
+    } else if (id == VisualShaderId::SpectrumRidgeline) {
+        if (!ridgeline_) ridgeline_ = std::make_unique<SpectrumRidgelineVisual>();
+        ridgeline_->prepare(u, program);
     }
 }
 

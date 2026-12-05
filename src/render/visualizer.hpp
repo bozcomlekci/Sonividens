@@ -31,6 +31,7 @@ enum class VisualShaderId {
     Harmonograph,
     PendulumFan,
     ReactionDiffusion,
+    SpectrumRidgeline,
     AudioSphereEarth
 };
 

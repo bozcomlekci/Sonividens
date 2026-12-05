@@ -1,7 +1,8 @@
 // src/tests/pattern_visuals_test.cpp
 // Offline checks for the pattern visuals' simulations (portable, no GL):
-// Gray-Scott reaction-diffusion.
+// Gray-Scott reaction-diffusion and the spectrum ridgeline's history.
 #include "render/reaction_diffusion.hpp"
+#include "render/spectrum_history.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -15,6 +16,7 @@
 using sonividens::render::GrayScott;
 using sonividens::render::GrayScottRates;
 using sonividens::render::regime_rates;
+using sonividens::render::SpectrumHistory;
 
 namespace {
 
@@ -254,6 +256,120 @@ void test_regimes_differ() {
     check(coral_cells > 1.4 * spots_cells, "coral covers more of the grid than spots");
 }
 
+// --- spectrum history ---
+
+constexpr int kBins = 32;
+constexpr int kCols = SpectrumHistory::kColumns;
+
+void test_history_ring() {
+    SpectrumHistory h(3u);
+    check(h.pushed() == 0, "a new history has no rows pushed");
+    std::vector<bool> seen(SpectrumHistory::kRows, false);
+    for (int age = 0; age < SpectrumHistory::kRows; ++age) seen[static_cast<std::size_t>(h.slot(age))] = true;
+    check(std::all_of(seen.begin(), seen.end(), [](bool b) { return b; }), "the ring uses every slot once");
+
+    // Rows of rising loudness: the newest is the loudest. (Whole rows are
+    // compared, so the noise averages out.)
+    for (int i = 1; i <= 5; ++i) {
+        const std::vector<float> bins(kBins, 0.15f * static_cast<float>(i));
+        h.push(bins.data(), kBins, 0.0f);
+    }
+    check(h.pushed() == 5, "pushed() counts the rows");
+    auto sum = [&](int age) {
+        int s = 0;
+        for (int c = 0; c < kCols; ++c) s += h.row(age)[c];
+        return s;
+    };
+    for (int age = 0; age < 4; ++age) check(sum(age) > sum(age + 1), "row(0) is the newest, older rows follow");
+    check(h.row(0) == h.data() + static_cast<std::size_t>(h.slot(0)) * kCols, "row(age) is the slot's texture row");
+}
+
+void test_history_starts_flat() {
+    SpectrumHistory h(5u);
+    int worst = 0;
+    for (int i = 0; i < SpectrumHistory::kRows * kCols; ++i) worst = std::max(worst, static_cast<int>(h.data()[i]));
+    check(worst <= static_cast<int>(SpectrumHistory::kMarginNoise * 255.0f + 1.0f), "a new history is flat but for faint noise");
+}
+
+void test_profile_shape() {
+    // A constant spectrum: the spline reproduces it exactly, so the ridge is
+    // the compressed level under the envelope.
+    const std::vector<float> flat(kBins, 0.5f);
+    float worst = 0.0f;
+    for (int c = 0; c < kCols; ++c) {
+        const float r    = SpectrumHistory::ridge_position(c);
+        const float want = r >= 1.0f ? 0.0f : std::pow(0.5f, SpectrumHistory::kCompress) * (1.0f - r * r);
+        worst            = std::max(worst, std::fabs(SpectrumHistory::profile(flat.data(), kBins, c) - want));
+    }
+    check(worst < 1e-5f, "a constant spectrum gives the compressed level under the envelope");
+
+    // Bass only: one peak in the middle. A high band only: a pair of peaks
+    // toward the ends, symmetric, and nothing in the middle.
+    std::vector<float> bass(kBins, 0.0f), high(kBins, 0.0f);
+    bass[0] = bass[1] = 0.9f;
+    high[24] = 0.9f;
+    bool symmetric = true;
+    int  peak_bass = 0, peak_high = 0;
+    for (int c = 0; c < kCols; ++c) {
+        for (const auto* bins : {&bass, &high}) {
+            if (std::fabs(SpectrumHistory::profile(bins->data(), kBins, c) -
+                          SpectrumHistory::profile(bins->data(), kBins, kCols - 1 - c)) > 1e-6f) symmetric = false;
+        }
+        if (SpectrumHistory::profile(bass.data(), kBins, c) > SpectrumHistory::profile(bass.data(), kBins, peak_bass)) peak_bass = c;
+        if (SpectrumHistory::profile(high.data(), kBins, c) > SpectrumHistory::profile(high.data(), kBins, peak_high)) peak_high = c;
+    }
+    check(symmetric, "the ridge mirrors the spectrum about the middle");
+    check(std::abs(peak_bass - (kCols / 2 - 1)) <= 1, "the bass peaks in the middle");
+    const float r_high = SpectrumHistory::ridge_position(peak_high);
+    check(std::fabs(SpectrumHistory::bin_at(r_high, kBins) - 24.0f) < 0.6f, "a high band peaks where its bin sits");
+    check(SpectrumHistory::profile(high.data(), kBins, kCols / 2) < 1e-6f, "a high band leaves the middle flat");
+
+    // A falling spectrum makes a rounded peak, with no cusp in the middle:
+    // there the slope falls toward zero, as on a parabola, where the slopes
+    // half a column and one and a half columns from the top are 1 : 3.
+    std::vector<float> falling(kBins);
+    for (int b = 0; b < kBins; ++b) falling[static_cast<std::size_t>(b)] = 0.9f * std::exp(-0.35f * static_cast<float>(b));
+    auto at = [&](int c) { return SpectrumHistory::profile(falling.data(), kBins, c); };
+    const float near = at(kCols / 2 - 1) - at(kCols / 2 - 2);
+    const float next = at(kCols / 2 - 2) - at(kCols / 2 - 3);
+    check(near > 0.0f && near < 0.5f * next, "the ridge is smooth across the middle (the spectrum is mirrored, not clamped)");
+
+    // The margins stay flat whatever the spectrum.
+    const std::vector<float> loud(kBins, 1.0f);
+    bool margins = true;
+    for (int c = 0; c < kCols; ++c) {
+        if (SpectrumHistory::ridge_position(c) >= 1.0f && SpectrumHistory::profile(loud.data(), kBins, c) != 0.0f) margins = false;
+    }
+    check(margins, "the margins stay flat");
+    check(SpectrumHistory::bin_at(0.0f, kBins) == 0.0f && SpectrumHistory::bin_at(1.0f, kBins) == static_cast<float>(kBins - 1),
+          "the bins run from the middle to the ridge's ends");
+    check(SpectrumHistory::bin_at(0.5f, kBins) < 0.5f * static_cast<float>(kBins - 1), "the low bins get more width");
+}
+
+void test_noise_bounds() {
+    // The noise only ever cuts into the ridge, by at most the jitter's cut,
+    // and adds at most kMarginNoise.
+    std::vector<float> bins(kBins);
+    for (int b = 0; b < kBins; ++b) bins[static_cast<std::size_t>(b)] = 0.8f * std::exp(-0.12f * static_cast<float>(b));
+    for (const float jitter : {0.0f, 0.5f, 1.0f}) {
+        SpectrumHistory h(9u);
+        const float     cut = SpectrumHistory::kMinCut + (SpectrumHistory::kMaxCut - SpectrumHistory::kMinCut) * jitter;
+        bool            ok  = true;
+        float           low = 1.0f;  // the deepest cut seen, as a share of the ridge
+        for (int k = 0; k < 20; ++k) {
+            h.push(bins.data(), kBins, jitter);
+            for (int c = 0; c < kCols; ++c) {
+                const float p = SpectrumHistory::profile(bins.data(), kBins, c);
+                const float v = static_cast<float>(h.row(0)[c]) / 255.0f;
+                if (v < p * (1.0f - cut) - 0.003f || v > p + SpectrumHistory::kMarginNoise + 0.003f) ok = false;
+                if (p > 0.3f) low = std::min(low, v / p);
+            }
+        }
+        check(ok, "the noise stays within its cut");
+        check(low < 1.0f - 0.6f * cut, "the noise cuts deeper with more jitter");
+    }
+}
+
 } // namespace
 
 int main() {
@@ -267,6 +383,11 @@ int main() {
     test_advect_zoom_and_turn();
     test_regime_path();
     test_regimes_differ();
+
+    test_history_ring();
+    test_history_starts_flat();
+    test_profile_shape();
+    test_noise_bounds();
 
     if (failures != 0) {
         std::fprintf(stderr, "pattern visuals tests: %d failure(s)\n", failures);

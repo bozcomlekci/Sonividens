@@ -64,12 +64,13 @@ See [`dist/README.md`](dist/README.md) for the full controls reference and signa
 
 ## Visualizer layer
 
-Sonividens ships twenty visualizations driven by live audio features.
+Sonividens ships twenty-one visualizations driven by live audio features.
 Most are a single fullscreen fragment shader — no meshes, no models — so the
 shader is the entire scene. The geometry visuals (the five attractors and the
 three math visuals) instead draw glowing lines and point sprites over a
-shared backdrop shader, and the pattern visual (`reaction_diffusion`) shades
-a simulation that the CPU uploads as a texture every frame.
+shared backdrop shader, and the field visuals (`reaction_diffusion` and
+`spectrum_ridgeline`) shade data that the CPU uploads as a texture every
+frame: a simulation, or the spectrum's recent history.
 `VisualizerDirector` maps the audio
 feature frame to a stable set of normalized uniforms (`u_bassEnergy`,
 `u_midEnergy`, `u_highEnergy`, `u_onsetStrength`, `u_beatPulse`, the 32-bin
@@ -100,7 +101,8 @@ sources live in `assets/shaders/`.
 | 17| `harmonograph`            | 3D rotary harmonograph in rose — two damped pendulums circling against each other draw a (p + q)-pointed rosette. Mids detune it so it precesses, loudness and kicks pump the swings back up as they spiral in, and a bass hit glides in a new frequency ratio. Mouse-rotatable |
 | 18| `pendulum_fan`            | A fan of double pendulums released a hair's breadth apart: they swing as one ribbon until chaos peels them apart. Loudness sets how wild they swing, bass hits kick them, and a later hit gathers them back into one. Mouse-rotatable |
 | 19| `reaction_diffusion`      | Gray–Scott reaction–diffusion, shaded as glossy lit relief in teal with gold rims — two simulated chemicals grow into living patterns that flow outward from the centre and swirl. The loudness picks the regime: spots in quiet passages, worms, then branching coral in a full drop. Bass hits seed new growth and speed up the flow, the rims flash on the beat, and highlights sparkle with the highs |
-| 20| `audio_sphere_earth`       | Realistic earth: continent bitmap, biome shading, polar caps, cloud cover with shadows, off-axis sun, Rayleigh-blue atmosphere ring, terminator sunset band, night-side city lights |
+| 20| `spectrum_ridgeline`      | The last few seconds of the spectrum as 64 stacked ridgelines, receding in mild perspective. Each ridge is one moment's spectrum, mirrored with the bass in the middle and the highs toward both sides, broken into jagged peaks, and each hides the ridges behind it. New ridges rise in at the front and scroll back; the beat swells and flashes the front rows, and the rainbow palette colours by frequency |
+| 21| `audio_sphere_earth`       | Realistic earth: continent bitmap, biome shading, polar caps, cloud cover with shadows, off-axis sun, Rayleigh-blue atmosphere ring, terminator sunset band, night-side city lights |
 
 ## Live audio mode
 
@@ -123,20 +125,24 @@ While the window is focused:
 | `W`  | Toggle widget (borderless/topmost) mode |
 | `F5` | Jump directly to the Earth sphere |
 | `[` / `]` | Geometry visuals: fewer / more moving points (attractors 1 – 12; epicycle circles and pendulums 4 – 48) |
-| `-` / `=` | Geometry visuals: shorter / longer trails (¼× – 2× each visual's default) |
-| `,` / `.` | Geometry and pattern visuals: slower / faster motion (¼× – 4×, on top of the music) |
-| `C` | Geometry and pattern visuals: next palette — native, rainbow, fire, ice, aurora, mono |
+| `-` / `=` | Geometry visuals: shorter / longer trails (¼× – 2× each visual's default); on `spectrum_ridgeline`, fewer / more lines (16 – 128) |
+| `,` / `.` | Geometry and field visuals: slower / faster motion (¼× – 4×, on top of the music) |
+| `C` | Geometry and field visuals: next palette — native, rainbow, fire, ice, aurora, mono |
 | `T` | Geometry visuals: auto-rotation on / off; on `reaction_diffusion`, the swirl |
-| `0` | Geometry and pattern visuals: reset the controls above |
+| `0` | Geometry and field visuals: reset the controls above |
 
 These controls are shared by the five attractors, the three math visuals
-(`fourier_epicycles`, `harmonograph`, `pendulum_fan`) and `reaction_diffusion`,
-and act only while one of them is on screen. On the epicycles and the
+(`fourier_epicycles`, `harmonograph`, `pendulum_fan`) and the two field
+visuals (`reaction_diffusion`, `spectrum_ridgeline`), and act only while one
+of them is on screen. On the epicycles and the
 pendulum fan, `[` / `]` add or remove four circles or pendulums at a time;
 the harmonograph has a single pen and ignores them. `T` turns the epicycles
 slowly in their plane, and the pendulum fan, whose gravity points down,
 ignores it. `reaction_diffusion` has no points or trails: `,` / `.` set how
-fast its pattern grows and flows, and `T` stops its swirl. A key a visual
+fast its pattern grows and flows, and `T` stops its swirl.
+`spectrum_ridgeline` uses `-` / `=` for how many lines it stacks (64 by
+default), `,` / `.` for how fast they scroll back, and ignores `[` / `]` and
+`T`. A key a visual
 ignores leaves the shared setting unchanged. Every change is logged to the
 console, e.g.
 `[controls] circles 20 | trails 1.00x | speed 1.00x | palette native | auto-rotate on`.
@@ -154,8 +160,8 @@ keyboard layout; `+`, `<`, `>` and the numpad `+` / `-` work too.
 The background-toggle (`B`) is wired in `audio_sphere_transparent`,
 `audio_sphere_earth`, `crt_scope`, `spectrum_bars`, `mandelbrot_2d`,
 `mandelbrot_3d`, the geometry visuals (the five `*_attractor`s and the
-three math visuals) and `reaction_diffusion` — shaders
-without a clean foreground/background split ignore it.
+three math visuals), `reaction_diffusion` and `spectrum_ridgeline` —
+shaders without a clean foreground/background split ignore it.
 
 Supported audio formats: 32-bit float (Windows default mix format) and
 16-bit PCM. Other formats (24-bit packed, etc.) currently produce silence;
@@ -188,6 +194,7 @@ g++ -std=c++20 -Wall -Wextra -Wpedantic -Isrc \
   src/render/epicycles.cpp src/render/harmonograph.cpp src/render/pendulum_fan.cpp \
   src/render/math_visuals.cpp src/render/live_controls.cpp \
   src/render/reaction_diffusion.cpp src/render/field_texture.cpp src/render/field_visuals.cpp \
+  src/render/spectrum_history.cpp \
   -lopengl32 -luser32 -lgdi32 -lole32 -lmmdevapi -o sonividens
 ./sonividens.exe
 ```

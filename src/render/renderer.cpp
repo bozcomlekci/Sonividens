@@ -108,6 +108,7 @@ bool VisualRenderer::init() {
     load_and_create(VisualShaderId::Harmonograph);
     load_and_create(VisualShaderId::PendulumFan);
     load_and_create(VisualShaderId::ReactionDiffusion);
+    load_and_create(VisualShaderId::SpectrumRidgeline);
     load_and_create(VisualShaderId::AudioSphereEarth);
 
     // Geometry visuals (attractors, ...) draw lines and points over their

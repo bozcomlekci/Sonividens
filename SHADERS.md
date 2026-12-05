@@ -168,7 +168,7 @@ A fan of double pendulums (two arms of length 1 and two bobs of mass 1, integrat
 - **Controls:** `[` / `]` change the number of pendulums four at a time (4 – 48, default 20). `T` is ignored, because gravity points down; dragging with the mouse still tilts the view.
 - **Tests:** energy conservation without the thermostat, the two normal modes (ω² = (2 ∓ √2) g with θ₂ = ±√2 θ₁), chaos versus calm, the kick, the thermostat, and resync.
 
-### Pattern visual: reaction_diffusion
+### Field visual: reaction_diffusion
 Gray–Scott reaction–diffusion: two chemicals, A and B, spread across a 256×144 grid. B feeds on A (A + 2B → 3B), fresh A is fed in at rate f, and B is removed at rate f + k. One iteration of Karl Sims' discrete form is
 
 ```
@@ -194,16 +194,35 @@ with a 3×3 Laplacian (centre −1, sides 0.2, corners 0.05) and closed edges. D
 - **Controls:** `,` / `.` speed up or slow down the growth and the flow, `C` changes the palette and `T` stops the swirl. It has no points or trails, so `[ ]` and `- =` are ignored.
 - **Tests** (`sonividens_pattern_visuals_test`): one iteration changes the total of A + B by exactly the feed minus the removal (so diffusion conserves it and the edges are closed), tiny B is flushed to zero, zoom and turn move the pattern outward and counter-clockwise, every corner of the clamp band stays bounded, the whole regime path stays alive, and spots and coral differ as they should (many small blobs against one labyrinth).
 
+### Field visual: spectrum_ridgeline
+The last few seconds of the spectrum as stacked ridgelines, like a mountain range seen from above the front ridge. Each ridge is one moment's spectrum. The newest rises in at the front, and the stack scrolls back and shrinks in mild perspective. Every ridge has a dark body that hides the ridges behind it.
+
+![Spectrum ridgeline: a drop in the native palette, then the second drop arriving in the rainbow palette](docs/previews/spectrum_ridgeline.jpg)
+
+- **History** (`render/spectrum_history.cpp`, portable): `SpectrumHistory` keeps 128 rows of 256 byte heights in a ring, and the texture is that ring. A new ridge rewrites one texture row (`FieldTexture::upload_row`), and the shader finds the newest through `u_head`.
+- **Ridge shape:** the 32 bands are mirrored about the middle, so the bass forms the central peak and the highs fall away to both sides. They span the central 72% of the row; the margins stay flat. The low bands get more of the width (bin = r^1.3 × 31). A Catmull-Rom spline joins the bands, clamped between each pair it joins: unclamped, it overshoots beside a plateau and puts a notch in the middle of a bass peak. Heights are raised to the power 0.55, which lifts quiet bands, and the envelope 1 − r² brings the ridge down to the flat margins.
+- **Peaks:** smooth noise (a knot every four columns, eased between) multiplies the ridge, cutting 30% to 80% into it, so it breaks into jagged peaks; a faint 0.8% of noise is added on top, so the flat margins still read as lines.
+- **Audio mapping:**
+  - spectrum, lightly smoothed (rising quickly, falling more slowly) → each new ridge
+  - highs → how deeply the noise cuts into the ridges, so bright music gives jagged peaks
+  - beat → the front ridges swell (up to 30%) and flash
+  - bass → a faint glow on the horizon
+- **Scrolling:** ridges arrive 24 a second at 1× speed, and the stack moves smoothly between arrivals (`u_phase`). When a frame brings several (at high speed), their spectra are spread between the last frame's and this one's, so fast scrolling stays smooth.
+- **Shading** (`spectrum_ridgeline.frag`): each pixel walks the ridges front to back, adding each ridge's line and then its opaque body, and stops once nothing behind can show through. It starts at the first ridge whose crest can reach the pixel, found in closed form, so it does not walk the rows that cannot. Lines are antialiased across their slope, back rows are dimmer and narrower, and a soft glow spills above each line. The rainbow palette colours by frequency: red bass in the middle, violet highs at the sides. With the background off, the bodies become the colour key, so the lines float on the desktop and still hide the ones behind them.
+- **Start-up:** a new history is flat but for faint noise, so the visual opens on a full stack of near-flat lines that the music then raises.
+- **Controls:** `-` / `=` set the number of lines (16 – 128, default 64), `,` / `.` how fast they scroll back, and `C` the palette. `[ ]` and `T` are ignored.
+- **Tests** (`sonividens_pattern_visuals_test`): the ring's order, a flat new history, the ridge's shape (mirrored, the bass peaking in the middle and smooth across it, a high band where its bin sits, the compressed level under the envelope, flat margins, more width for the low bins), and noise that stays within its cut and cuts deeper as the jitter rises.
+
 ### Live controls
-The attractors, the math visuals and the pattern visual share one set of keyboard controls (`GeometryControls` in `render/geometry_controls.hpp`), which App passes down in `VisualUniforms::geometry`. `control_use()` in `render/live_controls.cpp` lists the keys each visual uses:
+The attractors, the math visuals and the field visuals share one set of keyboard controls (`GeometryControls` in `render/geometry_controls.hpp`), which App passes down in `VisualUniforms::geometry`. `control_use()` in `render/live_controls.cpp` lists the keys each visual uses:
 
 | Keys | Control | Range |
 |------|---------|-------|
-| `[` / `]` | moving points (leads) | 1 – 12, default 5. On the epicycles and the pendulum fan, four circles or pendulums per step (4 – 48); the harmonograph and `reaction_diffusion` ignore them |
-| `-` / `=` | trail length | ¼× – 2× the visual's default, in √2 steps; `reaction_diffusion` ignores them |
-| `,` / `.` | speed, on top of the audio drive | ¼× – 4×, in √2 steps. On `reaction_diffusion`, how fast the pattern grows and flows |
+| `[` / `]` | moving points (leads) | 1 – 12, default 5. On the epicycles and the pendulum fan, four circles or pendulums per step (4 – 48); the harmonograph and the field visuals ignore them |
+| `-` / `=` | trail length | ¼× – 2× the visual's default, in √2 steps. On `spectrum_ridgeline`, the number of lines (16 – 128, default 64); `reaction_diffusion` ignores them |
+| `,` / `.` | speed, on top of the audio drive | ¼× – 4×, in √2 steps. On `reaction_diffusion`, how fast the pattern grows and flows; on `spectrum_ridgeline`, how fast the ridges scroll back |
 | `C` | palette | native, rainbow, fire, ice, aurora, mono |
-| `T` | auto-rotation | on / off; mouse drag still works. The epicycles turn in their plane; the pendulum fan ignores it; `reaction_diffusion` stops its swirl |
+| `T` | auto-rotation | on / off; mouse drag still works. The epicycles turn in their plane; the pendulum fan and `spectrum_ridgeline` ignore it; `reaction_diffusion` stops its swirl |
 | `0` | reset | |
 
 All twelve attractor leads and all 48 pendulums are always integrated, so a new point or pendulum appears with its full trail; new epicycle circles grow in. Each trail ring holds the longest trail the controls allow, which `sonividens_attractor_test` checks for every attractor. The rainbow palette colours by the angle round the attractor's axis, so the colours stay attached to the shape as it turns: the two Lorenz wings get different colours, and the Aizawa sphere is wrapped in a colour wheel.

@@ -14,7 +14,7 @@ namespace sonividens::render {
 
 struct ControlUse {
     const char* count  = nullptr;  // what [ ] set ("points", "circles", ...); nullptr: [ ] unused
-    bool        trails = false;    // - =
+    bool        trails = false;    // - = (on spectrum_ridgeline, the number of lines)
     bool        speed  = false;    // , .
     bool        palette = false;   // C
     const char* rotate = nullptr;  // what T toggles ("auto-rotate", "swirl"); nullptr: T unused

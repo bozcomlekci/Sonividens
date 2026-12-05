@@ -287,7 +287,7 @@ void App::handle_geometry_keys_(render::VisualShaderId shader) {
     if (!hit) return;
 
     if (!use.any()) {
-        std::cout << "[controls] these keys control the attractor, math and pattern visuals\n";
+        std::cout << "[controls] these keys control the attractor, math and field visuals\n";
         return;
     }
     if (unused) {

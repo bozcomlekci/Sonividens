@@ -1,5 +1,6 @@
 #include "render/live_controls.hpp"
 
+#include "render/field_visuals.hpp"
 #include "render/math_visuals.hpp"
 #include "render/visual_util.hpp"
 
@@ -24,6 +25,8 @@ ControlUse control_use(VisualShaderId id) {
             return {"pendulums", true, true, true, nullptr};
         case VisualShaderId::ReactionDiffusion:
             return {nullptr, false, true, true, "swirl"};
+        case VisualShaderId::SpectrumRidgeline:  // - = set the number of lines
+            return {nullptr, true, true, true, nullptr};
         default:
             return {};
     }
@@ -48,7 +51,13 @@ std::string describe_controls(VisualShaderId id, const GeometryControls& control
         return line;
     };
     if (use.count) next() << use.count << ' ' << control_count(id, controls);
-    if (use.trails) next() << "trails " << controls.trail_scale() << 'x';
+    if (use.trails) {
+        if (id == VisualShaderId::SpectrumRidgeline) {
+            next() << "lines " << SpectrumRidgelineVisual::line_count(controls);
+        } else {
+            next() << "trails " << controls.trail_scale() << 'x';
+        }
+    }
     if (use.speed) next() << "speed " << controls.speed_scale() << 'x';
     if (use.palette) next() << "palette " << control_palette(controls.palette).name;
     if (use.rotate) next() << use.rotate << (controls.auto_rotate ? " on" : " off");

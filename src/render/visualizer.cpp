@@ -104,6 +104,7 @@ std::string_view VisualizerDirector::shader_name(VisualShaderId shader) {
         case VisualShaderId::Harmonograph:       return "harmonograph";
         case VisualShaderId::PendulumFan:        return "pendulum_fan";
         case VisualShaderId::ReactionDiffusion:  return "reaction_diffusion";
+        case VisualShaderId::SpectrumRidgeline:  return "spectrum_ridgeline";
     }
     return "audio_sphere_transparent";
 }
@@ -132,6 +133,7 @@ std::string_view VisualizerDirector::shader_path(VisualShaderId shader) {
         case VisualShaderId::PendulumFan:        return "assets/shaders/line_art_backdrop.frag";
         // Field visuals sample a texture the CPU fills (render/field_visuals.cpp).
         case VisualShaderId::ReactionDiffusion:  return "assets/shaders/reaction_diffusion.frag";
+        case VisualShaderId::SpectrumRidgeline:  return "assets/shaders/spectrum_ridgeline.frag";
     }
     return "assets/shaders/audio_sphere_transparent.frag";
 }
@@ -156,7 +158,8 @@ VisualShaderId next_shader(VisualShaderId current) {
         case VisualShaderId::FourierEpicycles:       return VisualShaderId::Harmonograph;
         case VisualShaderId::Harmonograph:           return VisualShaderId::PendulumFan;
         case VisualShaderId::PendulumFan:            return VisualShaderId::ReactionDiffusion;
-        case VisualShaderId::ReactionDiffusion:      return VisualShaderId::AudioSphereEarth;
+        case VisualShaderId::ReactionDiffusion:      return VisualShaderId::SpectrumRidgeline;
+        case VisualShaderId::SpectrumRidgeline:      return VisualShaderId::AudioSphereEarth;
         case VisualShaderId::AudioSphereEarth:       return VisualShaderId::AudioSphereTransparent;
     }
     return VisualShaderId::AudioSphereTransparent;
@@ -183,7 +186,8 @@ VisualShaderId prev_shader(VisualShaderId current) {
         case VisualShaderId::Harmonograph:           return VisualShaderId::FourierEpicycles;
         case VisualShaderId::PendulumFan:            return VisualShaderId::Harmonograph;
         case VisualShaderId::ReactionDiffusion:      return VisualShaderId::PendulumFan;
-        case VisualShaderId::AudioSphereEarth:       return VisualShaderId::ReactionDiffusion;
+        case VisualShaderId::SpectrumRidgeline:      return VisualShaderId::ReactionDiffusion;
+        case VisualShaderId::AudioSphereEarth:       return VisualShaderId::SpectrumRidgeline;
     }
     return VisualShaderId::AudioSphereTransparent;
 }
