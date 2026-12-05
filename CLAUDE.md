@@ -16,12 +16,15 @@ Direct g++ build on Windows (MinGW/MSYS2):
 g++ -std=c++20 -Wall -Wextra -Wpedantic -Isrc \
   src/main.cpp src/app.cpp \
   src/audio/features.cpp src/audio/feature_bank.cpp \
+  src/audio/fft.cpp src/audio/live_analyzer.cpp src/audio/live_capture.cpp \
   src/core/conductor.cpp src/core/scheduler.cpp \
   src/game/command.cpp src/game/scoring.cpp \
   src/render/visualizer.cpp src/render/gl.cpp \
   src/render/window.cpp src/render/renderer.cpp \
   src/render/attractors.cpp src/render/line_art.cpp src/render/geometry_visuals.cpp \
-  -lopengl32 -luser32 -lgdi32 -o sonividens
+  src/render/epicycles.cpp src/render/harmonograph.cpp src/render/pendulum_fan.cpp \
+  src/render/math_visuals.cpp \
+  -lopengl32 -luser32 -lgdi32 -lole32 -lmmdevapi -o sonividens
 ```
 
 Requires CMake 3.20+, a C++20 compiler, and the Windows SDK. No external package dependencies.
@@ -73,6 +76,11 @@ All four shaders (`pixel_mosaic`, `aurora_ribbon`, `bloom_tunnel`, `crt_scope`) 
 Some visuals are not just a fullscreen fragment shader. For any id where `GeometryVisuals::handles(id)` is true, `VisualRenderer` draws the shared backdrop (`line_art_backdrop.frag`, tinted through `u_accent`). It then calls `GeometryVisuals::render`, which steps that visual's simulation and draws lines and point sprites through `LineArtRenderer` (`render/line_art.cpp`, `line_art.vert/.frag`, dynamic VBO, additive blending). Each visual is created lazily the first time it is shown, and only advances while on screen.
 
 Strange attractors are data: an `AttractorSpec` in `render/attractors.cpp` holds the equations, the music-modulated parameter's chaotic band, framing, trail length, the boundary plane for sparks, and the hue. There are five: Halvorsen, Lorenz, Aizawa, Thomas and Dadras. Their live controls (`[ ] - = , . C T 0`: points, trail length, speed, palette, auto-rotation, reset) are a `GeometryControls` (`render/geometry_controls.hpp`) that App fills from the keyboard and passes down in `VisualUniforms::geometry`.
+
+The math visuals (`fourier_epicycles`, `harmonograph`, `pendulum_fan`) share the pass and the controls. Their simulations are portable classes: `EpicycleSystem`, `Harmonograph` and `PendulumFan` in `render/epicycles.cpp`, `harmonograph.cpp` and `pendulum_fan.cpp`. `render/math_visuals.cpp` maps the audio onto them and builds the geometry.
+- **Figure changes:** each visual changes figure on a bass hit from `visual_util::HitDetector` (`render/visual_util.hpp`), at most every 20 s. The detector rides the bass's troughs. `onset_strength` saturates near 1 on dense music, so a plain rising edge on it never re-arms.
+- **Unused controls:** a visual with no use for a control says so through `GeometryVisuals::uses_leads()` / `uses_auto_rotate()`, and App then leaves that setting alone.
+- **Tests:** a figure change must never make the pen jump. `sonividens_math_visuals_test` checks this, along with the maths: m-fold symmetry, energy conservation and the normal modes.
 
 `Window` queues `WM_KEYDOWN` virtual keys (`was_key_pressed`) and `WM_CHAR` characters (`was_char_typed`, used for punctuation so it follows the keyboard layout). App calls `clear_input()` at the end of every frame, so a key nothing handles is dropped and never fires later. `AttractorSystem` integrates any spec with RK4. Keep each parameter band chaotic: Halvorsen with `a ≳ 1.65` is periodic, not chaotic. `sonividens_attractor_test` measures the Lyapunov exponent across every band, and a new kind needs an entry in its `kExpect` table.
 

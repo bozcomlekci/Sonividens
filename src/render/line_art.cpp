@@ -66,6 +66,12 @@ Mat3 orbit_view(const Vec3f& up_axis, float yaw, float pitch, float scale) {
     return view;
 }
 
+Mat3 plane_view(float yaw, float pitch, float scale) {
+    Mat3 view = mul(rot_x(pitch), rot_y(yaw));
+    for (float& m : view) m *= scale;
+    return view;
+}
+
 std::array<float, 3> hsv_to_rgb(float h, float s, float v) {
     h = h - std::floor(h);
     auto channel = [&](float offset) {

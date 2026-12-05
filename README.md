@@ -64,9 +64,11 @@ See [`dist/README.md`](dist/README.md) for the full controls reference and signa
 
 ## Visualizer layer
 
-Sonividens ships ten fragment-shader visualizations driven by live audio
-features. The renderer is fullscreen-quad GLSL only — no meshes, no models —
-so each shader is the entire scene. `VisualizerDirector` maps the audio
+Sonividens ships nineteen visualizations driven by live audio features.
+Most are a single fullscreen fragment shader — no meshes, no models — so the
+shader is the entire scene. The geometry visuals (the five attractors and the
+three math visuals) instead draw glowing lines and point sprites over a
+shared backdrop shader. `VisualizerDirector` maps the audio
 feature frame to a stable set of normalized uniforms (`u_bassEnergy`,
 `u_midEnergy`, `u_highEnergy`, `u_onsetStrength`, `u_beatPulse`, the 32-bin
 `u_spectrum[]` log-frequency array, the 64-sample CRT wave history, and per-
@@ -92,7 +94,10 @@ sources live in `assets/shaders/`.
 | 13| `aizawa_attractor`        | Aizawa attractor in cyan — points spiral around a sphere and climb its central tube; mids sweep `e` inside its narrow chaotic band and sparks flare as points rise through the middle. Mouse-rotatable |
 | 14| `thomas_attractor`        | Thomas' cyclically symmetric attractor in its "labyrinth chaos" regime, in green — points wander a lattice of channels; mids sweep the damping `b`. Mouse-rotatable |
 | 15| `dadras_attractor`        | Dadras attractor in magenta — a two-scroll bow-tie; mids sweep `c` from 1.90 to 2.30 and sparks flare as points cross between the scrolls. Mouse-rotatable |
-| 16| `audio_sphere_earth`       | Realistic earth: continent bitmap, biome shading, polar caps, cloud cover with shadows, off-axis sun, Rayleigh-blue atmosphere ring, terminator sunset band, night-side city lights |
+| 16| `fourier_epicycles`       | Fourier epicycles in amber — a chain of rotating circles, each riding on the rim of the one before, draws a closed star, polygon or flower. The spectrum sets every circle's size live (low frequencies the big circles), bass and onsets turn them faster, and a bass hit morphs the figure into a new 3- to 8-fold one. Mouse-rotatable |
+| 17| `harmonograph`            | 3D rotary harmonograph in rose — two damped pendulums circling against each other draw a (p + q)-pointed rosette. Mids detune it so it precesses, loudness and kicks pump the swings back up as they spiral in, and a bass hit glides in a new frequency ratio. Mouse-rotatable |
+| 18| `pendulum_fan`            | A fan of double pendulums released a hair's breadth apart: they swing as one ribbon until chaos peels them apart. Loudness sets how wild they swing, bass hits kick them, and a later hit gathers them back into one. Mouse-rotatable |
+| 19| `audio_sphere_earth`       | Realistic earth: continent bitmap, biome shading, polar caps, cloud cover with shadows, off-axis sun, Rayleigh-blue atmosphere ring, terminator sunset band, night-side city lights |
 
 ## Live audio mode
 
@@ -114,21 +119,28 @@ While the window is focused:
 | `B`  | Toggle shader background — when off, the supporting shaders paint background regions transparent so the subject floats on the desktop |
 | `W`  | Toggle widget (borderless/topmost) mode |
 | `F5` | Jump directly to the Earth sphere |
-| `[` / `]` | Attractors: fewer / more moving points (1 – 12) |
-| `-` / `=` | Attractors: shorter / longer trails (¼× – 2× each attractor's default) |
-| `,` / `.` | Attractors: slower / faster flow (¼× – 4×, on top of the music) |
-| `C` | Attractors: next palette — native, rainbow, fire, ice, aurora, mono |
-| `T` | Attractors: auto-rotation on / off |
-| `0` | Attractors: reset the controls above |
+| `[` / `]` | Geometry visuals: fewer / more moving points (attractors 1 – 12; epicycle circles and pendulums 4 – 48) |
+| `-` / `=` | Geometry visuals: shorter / longer trails (¼× – 2× each visual's default) |
+| `,` / `.` | Geometry visuals: slower / faster motion (¼× – 4×, on top of the music) |
+| `C` | Geometry visuals: next palette — native, rainbow, fire, ice, aurora, mono |
+| `T` | Geometry visuals: auto-rotation on / off |
+| `0` | Geometry visuals: reset the controls above |
 
-The attractor controls apply to all five attractors at once, and only while
-one of them is on screen. The punctuation keys are read as typed
-characters, so they follow your keyboard layout; `+`, `<`, `>` and the
-numpad `+` / `-` work too.
+These controls are shared by the five attractors and the three math visuals
+(`fourier_epicycles`, `harmonograph`, `pendulum_fan`), and act only while one
+of them is on screen. On the epicycles and the pendulum fan, `[` / `]` add or
+remove four circles or pendulums at a time; the harmonograph has a single
+pen and ignores them. `T` turns the epicycles slowly in their plane, and the
+pendulum fan, whose gravity points down, ignores it. A key a visual ignores
+leaves the shared setting unchanged. Every change is logged to the console,
+e.g.
+`[geometry] circles 20 | trails 1.00x | speed 1.00x | palette native | auto-rotate on`.
+The punctuation keys are read as typed characters, so they follow your
+keyboard layout; `+`, `<`, `>` and the numpad `+` / `-` work too.
 
 | Mouse | Action |
 |-------|--------|
-| Left-drag (main canvas) | Rotate the audio sphere, 3D fractal, or attractor (yaw + pitch, with momentum on release) |
+| Left-drag (main canvas) | Rotate the audio sphere, 3D fractal, or geometry visual (yaw + pitch, with momentum on release) |
 | Right-drag              | Same as left-drag — useful when the cursor is near the top strip |
 | Drag the top 22 px strip (borderless mode) | Move the window |
 | Hover top-right corner  | Reveals the close button — click to exit |
@@ -136,7 +148,8 @@ numpad `+` / `-` work too.
 
 The background-toggle (`B`) is wired in `audio_sphere_transparent`,
 `audio_sphere_earth`, `crt_scope`, `spectrum_bars`, `mandelbrot_2d`,
-`mandelbrot_3d`, and the geometry visuals (the five `*_attractor`s) — shaders
+`mandelbrot_3d`, and the geometry visuals (the five `*_attractor`s and the
+three math visuals) — shaders
 without a clean foreground/background split ignore it.
 
 Supported audio formats: 32-bit float (Windows default mix format) and
@@ -166,6 +179,9 @@ g++ -std=c++20 -Wall -Wextra -Wpedantic -Isrc \
   src/game/command.cpp src/game/scoring.cpp \
   src/render/visualizer.cpp src/render/gl.cpp \
   src/render/window.cpp src/render/renderer.cpp \
+  src/render/attractors.cpp src/render/line_art.cpp src/render/geometry_visuals.cpp \
+  src/render/epicycles.cpp src/render/harmonograph.cpp src/render/pendulum_fan.cpp \
+  src/render/math_visuals.cpp \
   -lopengl32 -luser32 -lgdi32 -lole32 -lmmdevapi -o sonividens
 ./sonividens.exe
 ```

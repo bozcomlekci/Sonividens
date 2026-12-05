@@ -1,47 +1,24 @@
 #include "render/geometry_visuals.hpp"
 
 #include "render/gl.hpp"
+#include "render/visual_util.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <iomanip>
+#include <sstream>
 
 namespace sonividens::render {
 namespace {
 
+using visual_util::approach;
+using visual_util::band_for_slot;
+using visual_util::frame_dt;
+using visual_util::lead_count;
+
 constexpr float kFill = 0.88f;  // radius on screen of the 99th-percentile distance (unit sphere = 1)
 
 static_assert(GeometryControls::kMaxLeads == AttractorSystem::kMaxLeads);
-
-int lead_count(const GeometryControls& c) {
-    return std::clamp(c.leads, GeometryControls::kMinLeads, GeometryControls::kMaxLeads);
-}
-
-float approach(float current, float target, float rate, float dt) {
-    return current + (target - current) * (1.0f - std::exp(-rate * dt));
-}
-
-// Wall-clock step since the previous frame. A long gap means the visual was
-// off screen: resume with a nominal frame instead of jumping.
-float frame_dt(bool& has_time, double& last_time, double now) {
-    float dt = 1.0f / 60.0f;
-    if (has_time) {
-        const double gap = now - last_time;
-        if (gap > 0.0 && gap < 0.25) dt = static_cast<float>(gap);
-    }
-    has_time  = true;
-    last_time = now;
-    return dt;
-}
-
-float band_for_slot(const VisualUniforms& u, int slot) {
-    switch (slot % 5) {
-        case 0:  return u.band_sub_bass;
-        case 1:  return u.band_bass;
-        case 2:  return u.band_low_mid;
-        case 3:  return u.band_mid;
-        default: return std::max(u.band_presence, u.band_high);
-    }
-}
 
 // Stable per-index brightness variation in [0.6, 1.0].
 float dust_intensity(int p) {
@@ -63,9 +40,7 @@ AttractorVisual::AttractorVisual(AttractorKind kind)
 }
 
 LinePalette AttractorVisual::palette(const GeometryControls& controls) const {
-    const ControlPalette& p = control_palette(controls.palette);
-    const float hue = controls.palette == 0 ? system_.spec().hue : p.hue;
-    return {hue, p.spread, p.saturation, p.rainbow};
+    return visual_util::palette_for(controls, system_.spec().hue, 0.016f);
 }
 
 void AttractorVisual::update(const VisualUniforms& u) {
@@ -200,7 +175,36 @@ std::optional<AttractorKind> GeometryVisuals::attractor_kind(VisualShaderId id) 
 }
 
 bool GeometryVisuals::handles(VisualShaderId id) {
-    return attractor_kind(id).has_value();
+    switch (id) {
+        case VisualShaderId::FourierEpicycles:
+        case VisualShaderId::Harmonograph:
+        case VisualShaderId::PendulumFan: return true;
+        default:                          return attractor_kind(id).has_value();
+    }
+}
+
+bool GeometryVisuals::uses_leads(VisualShaderId id) {
+    return id != VisualShaderId::Harmonograph;
+}
+
+bool GeometryVisuals::uses_auto_rotate(VisualShaderId id) {
+    return id != VisualShaderId::PendulumFan;
+}
+
+std::string GeometryVisuals::describe(VisualShaderId id, const GeometryControls& controls) {
+    std::ostringstream line;
+    line << std::fixed << std::setprecision(2);
+    if (id == VisualShaderId::FourierEpicycles) {
+        line << "circles " << EpicycleVisual::circle_count(controls) << " | ";
+    } else if (id == VisualShaderId::PendulumFan) {
+        line << "pendulums " << PendulumFanVisual::pendulum_count(controls) << " | ";
+    } else if (uses_leads(id)) {
+        line << "points " << lead_count(controls) << " | ";
+    }
+    line << "trails " << controls.trail_scale() << "x | speed " << controls.speed_scale() << "x | palette "
+         << control_palette(controls.palette).name;
+    if (uses_auto_rotate(id)) line << " | auto-rotate " << (controls.auto_rotate ? "on" : "off");
+    return line.str();
 }
 
 AttractorVisual& GeometryVisuals::attractor(AttractorKind kind) {
@@ -210,17 +214,35 @@ AttractorVisual& GeometryVisuals::attractor(AttractorKind kind) {
 }
 
 std::array<float, 3> GeometryVisuals::accent(VisualShaderId id, const GeometryControls& controls) const {
+    switch (id) {
+        case VisualShaderId::FourierEpicycles: return visual_util::accent_for(controls, EpicycleVisual::kHue);
+        case VisualShaderId::Harmonograph:     return visual_util::accent_for(controls, HarmonographVisual::kHue);
+        case VisualShaderId::PendulumFan:      return visual_util::accent_for(controls, PendulumFanVisual::kHue);
+        default: break;
+    }
     if (const auto kind = attractor_kind(id)) {
-        // Native and rainbow keep the visual's own hue for the halo.
-        const ControlPalette& p = control_palette(controls.palette);
-        const bool  own = controls.palette == 0 || p.rainbow;
-        return hsv_to_rgb(own ? attractor_spec(*kind).hue : p.hue, 0.6f * p.saturation, 1.0f);
+        return visual_util::accent_for(controls, attractor_spec(*kind).hue);
     }
     return {0.35f, 0.4f, 1.0f};
 }
 
 void GeometryVisuals::render(VisualShaderId id, const VisualUniforms& u, int width, int height) {
     if (!art_.ready()) return;
+    switch (id) {
+        case VisualShaderId::FourierEpicycles:
+            if (!epicycles_) epicycles_ = std::make_unique<EpicycleVisual>();
+            epicycles_->render(u, art_, width, height);
+            return;
+        case VisualShaderId::Harmonograph:
+            if (!harmonograph_) harmonograph_ = std::make_unique<HarmonographVisual>();
+            harmonograph_->render(u, art_, width, height);
+            return;
+        case VisualShaderId::PendulumFan:
+            if (!pendulum_fan_) pendulum_fan_ = std::make_unique<PendulumFanVisual>();
+            pendulum_fan_->render(u, art_, width, height);
+            return;
+        default: break;
+    }
     if (const auto kind = attractor_kind(id)) {
         attractor(*kind).render(u, art_, width, height);
     }

@@ -19,7 +19,11 @@ add_executable(sonividens
   src/render/window.cpp
   src/render/renderer.cpp
   src/render/attractors.cpp
+  src/render/epicycles.cpp
+  src/render/harmonograph.cpp
+  src/render/pendulum_fan.cpp
   src/render/line_art.cpp
+  src/render/math_visuals.cpp
   src/render/geometry_visuals.cpp
   src/core/scheduler.cpp
   src/game/command.cpp
@@ -63,14 +67,24 @@ if (SONIVIDENS_BUILD_TESTS)
   )
   target_include_directories(sonividens_attractor_test PRIVATE src)
 
+  add_executable(sonividens_math_visuals_test
+    src/tests/math_visuals_test.cpp
+    src/render/epicycles.cpp
+    src/render/harmonograph.cpp
+    src/render/pendulum_fan.cpp
+  )
+  target_include_directories(sonividens_math_visuals_test PRIVATE src)
+
   if (MSVC)
     target_compile_options(sonividens_fft_test      PRIVATE /W4 /permissive-)
     target_compile_options(sonividens_analyzer_test PRIVATE /W4 /permissive-)
     target_compile_options(sonividens_attractor_test PRIVATE /W4 /permissive-)
+    target_compile_options(sonividens_math_visuals_test PRIVATE /W4 /permissive-)
   else()
     target_compile_options(sonividens_fft_test      PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(sonividens_analyzer_test PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(sonividens_attractor_test PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(sonividens_math_visuals_test PRIVATE -Wall -Wextra -Wpedantic)
   endif()
 endif()
 

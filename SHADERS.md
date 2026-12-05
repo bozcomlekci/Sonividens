@@ -94,19 +94,93 @@ dy/dt = cy - xz + z     d = 2, e = 9
 dz/dt = dxy - ez        c: 1.90 → 2.30
 ```
 
+### Math visuals: fourier_epicycles, harmonograph, pendulum_fan
+Three visuals built on classical mathematics rather than strange attractors. They share the attractors' renderer, backdrop and live controls. Each simulation is plain C++ (`render/epicycles.cpp`, `render/harmonograph.cpp`, `render/pendulum_fan.cpp`), and `render/math_visuals.cpp` maps the audio onto it and builds the geometry.
+
+All three change figure on a **bass hit**. `visual_util::HitDetector` (`render/visual_util.hpp`) fires when the bass rises 0.25 above its recent troughs. On a test track this gave one hit per kick and none in the breakdown. A change happens on the first hit once the current figure has been on screen for 20 s, or after 60 s if no hit comes. The onset uniform is no use for this, because it sits near 1 throughout dense music.
+
+`sonividens_math_visuals_test` checks the maths behind each visual (see below).
+
+#### fourier_epicycles
+A chain of rotating circles, each centred on the rim of the one before. The pen at the end of the chain draws the closed curve
+
+```
+z(θ) = Σ r_k · exp(i(n_k θ + φ_k))
+```
+
+Every frequency `n_k` is 1 mod m (1, 1 − m, 1 + m, 1 − 2m, ...), which gives the curve m-fold rotational symmetry.
+
+![Fourier epicycles: a five-pointed star, then a seven-petal flower](docs/previews/fourier_epicycles.jpg)
+
+- **The spectrum sizes the circles.** The circles share out the 32 spectrum bars, low bars to the big circles. The fundamental stays within ±10%, so the figure keeps its size, while each harmonic swings between 0.45× and 1.55× its base radius with its slice of the spectrum. The figure's points sharpen and its petals swell with the music.
+- **Figures:** 3- to 8-fold, in three styles:
+  - stars: phases 0, radii ∝ |n|^−1.3
+  - polygons: alternating phases, radii ∝ |n|^−1.2
+  - organic flowers: random phases, with radii chosen to loop the petals
+- **Figure changes:** on a bass hit, the old circles shrink away while the new ones grow (at 2.5/s), so the pen never jumps.
+- **Drawing:** the faint ghost of the whole closed curve, then:
+  - the circles, coloured by spectrum band from red (sub-bass) to amber (highs)
+  - the arms and the joints
+  - the pen, with a trail of one turn (up to two with `=`)
+- **Audio mapping:**
+  - spectrum → circle radii
+  - bass and onsets → rotation speed
+  - bass hits → a new figure
+  - beat → pen size and glow
+- **Controls:** `[` / `]` change the number of circles four at a time (4 – 48, default 20), and `T` turns the figure slowly in its plane.
+- **Tests:** the frequency families, m-fold symmetry for every style and m, the chain and its bounds, and continuity through a crossfade.
+
+#### harmonograph
+A 3D rotary harmonograph. The pen is the sum of two damped pendulums circling in opposite directions in the xy plane, one at frequency p and one at q, each with a small swing in z. Every axis of every pendulum is one oscillator:
+
+```
+x(t) = A_px(t) sin φ_px(t) + A_qx(t) sin φ_qx(t)        (likewise y, z)
+dφ/dt = 2π f,   dA/dt = −d A
+```
+
+With p : q a small whole-number ratio the pen draws a (p + q)-pointed rosette. A slight detuning makes the rosette precess, and as the swings decay the curve spirals inward into nested loops.
+
+![Harmonograph: a precessing pentagram, then the rosette of a new ratio](docs/previews/harmonograph.jpg)
+
+- **Ratios:** 2 : 3, 3 : 2, 3 : 4, 1 : 3, 2 : 5, 3 : 5, 4 : 5 and 5 : 3. On a bass hit, the frequencies glide to another ratio, so the pen never jumps.
+- **Audio mapping:**
+  - loudness → how wide the pendulums swing: the bass pumps them up toward it, and without it they decay, so the figure spirals in
+  - bass and onsets → speed
+  - mids → detuning, i.e. how fast the rosette precesses
+  - bass hits → a new ratio
+  - beat → pen size and glow
+- **Framing** uses the 90th percentile of the trail's radius, so faint outer loops left from a louder passage don't shrink the figure. The view is tilted about 25° off face-on and turns slowly around the rosette's axis (`T`).
+- **Controls:** there is one pen, so `[` / `]` are ignored.
+- **Tests:** the ratio sets, the frequency glide and detune, bounds, a pen that never jumps between samples, round circles, the drive, and evenly spaced trail samples.
+
+#### pendulum_fan
+A fan of double pendulums (two arms of length 1 and two bobs of mass 1, integrated with RK4 at 480 Hz), released at rest from almost the same position: each one's outer arm starts 10⁻⁴ rad further round than the one before. They swing as one ribbon at first, then chaos peels them apart, and within a few swings they are scattered.
+
+![Pendulum fan: a ribbon soon after release, then chaos](docs/previews/pendulum_fan.jpg)
+
+- **Audio mapping:**
+  - loudness → the energy a thermostat eases the pendulums toward: quiet music gives gentle swings, loud music flips them over the top
+  - bass hits → kicks along the current motion
+  - bass → speed
+  - a bass hit once they have scattered → they are gathered back onto one pendulum, trails included, and peel apart again
+- **Shared brightness:** additive blending would stack coincident pendulums into a white blur, so pendulums drawn on top of each other share 2.5 pendulums' worth of brightness. Each brightens to full as it separates from its neighbours.
+- **Colours** run across the fan over the same stretch of the hue wheel whatever the count.
+- **Controls:** `[` / `]` change the number of pendulums four at a time (4 – 48, default 20). `T` is ignored, because gravity points down; dragging with the mouse still tilts the view.
+- **Tests:** energy conservation without the thermostat, the two normal modes (ω² = (2 ∓ √2) g with θ₂ = ±√2 θ₁), chaos versus calm, the kick, the thermostat, and resync.
+
 ### Live controls
-All five attractors share one set of keyboard controls (`GeometryControls` in `render/geometry_controls.hpp`), which App passes down in `VisualUniforms::geometry`:
+The attractors and the math visuals share one set of keyboard controls (`GeometryControls` in `render/geometry_controls.hpp`), which App passes down in `VisualUniforms::geometry`:
 
 | Keys | Control | Range |
 |------|---------|-------|
-| `[` / `]` | moving points (leads) | 1 – 12, default 5 |
-| `-` / `=` | trail length | ¼× – 2× the attractor's default, in √2 steps |
-| `,` / `.` | flow speed, on top of the audio drive | ¼× – 4×, in √2 steps |
+| `[` / `]` | moving points (leads) | 1 – 12, default 5. On the epicycles and the pendulum fan, four circles or pendulums per step (4 – 48); the harmonograph ignores them |
+| `-` / `=` | trail length | ¼× – 2× the visual's default, in √2 steps |
+| `,` / `.` | speed, on top of the audio drive | ¼× – 4×, in √2 steps |
 | `C` | palette | native, rainbow, fire, ice, aurora, mono |
-| `T` | auto-rotation | on / off; mouse drag still works |
+| `T` | auto-rotation | on / off; mouse drag still works. The epicycles turn in their plane; the pendulum fan ignores it |
 | `0` | reset | |
 
-All twelve leads are always integrated, so a new point appears with its full trail. The trail ring holds the longest trail the controls allow; `sonividens_attractor_test` checks this for every attractor. The rainbow palette colours by the angle round the attractor's axis, so the colours stay attached to the shape as it turns: the two Lorenz wings get different colours, and the Aizawa sphere is wrapped in a colour wheel.
+All twelve attractor leads and all 48 pendulums are always integrated, so a new point or pendulum appears with its full trail; new epicycle circles grow in. Each trail ring holds the longest trail the controls allow, which `sonividens_attractor_test` checks for every attractor. The rainbow palette colours by the angle round the attractor's axis, so the colours stay attached to the shape as it turns: the two Lorenz wings get different colours, and the Aizawa sphere is wrapped in a colour wheel.
 
 ![Rainbow palette on Halvorsen, Lorenz, Aizawa and Dadras](docs/previews/attractor_rainbow.jpg)
 

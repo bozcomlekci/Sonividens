@@ -184,3 +184,58 @@ The settings are shared by all five attractors, and the keys only act while an a
 - [ ] `T` stops the slow spin, and dragging still rotates.
 - [ ] On a non-attractor visual, the keys only print a hint.
 
+## Math visuals: Fourier epicycles, harmonograph, double-pendulum fan (added 2026-12-05)
+
+Three new geometry visuals follow `dadras_attractor` in the ←/→ cycle. They use the attractors' line-art renderer, backdrop and live controls:
+- `fourier_epicycles`: a chain of up to 48 circles, sized live by the spectrum, draws m-fold stars, polygons and flowers.
+- `harmonograph`: a 3D rotary harmonograph. Its rosettes precess with the mids and spiral inward when the music drops.
+- `pendulum_fan`: up to 48 double pendulums released together, which chaos peels apart.
+
+A bass hit (`visual_util::HitDetector`) changes the figure, ratio or pendulum fan after it has shown for at least 20 s; without hits, the change comes after 60 s.
+
+### Files added
+- `src/render/epicycles.{hpp,cpp}`: `EpicycleSystem`. It covers the m-fold frequency families, the three figure styles, crossfades between figures and circle counts, the chain, and the pen trail.
+- `src/render/harmonograph.{hpp,cpp}`: `Harmonograph`. Six damped oscillators (two circling pendulums, each with a z swing) and eight p : q ratio sets, with frequency glides, a smooth drive and evenly spaced trail samples.
+- `src/render/pendulum_fan.{hpp,cpp}`: `PendulumFan`. RK4 double pendulums with kicks, an energy thermostat, and a resync that copies the trail too.
+- `src/render/math_visuals.{hpp,cpp}`: `EpicycleVisual`, `HarmonographVisual` and `PendulumFanVisual`, which hold the audio mapping, framing and geometry for each visual.
+- `src/render/visual_util.hpp`: helpers shared with the attractor visuals (`approach`, `frame_dt`, `lead_count`, `band_for_slot`, palette and accent selection), plus `HitDetector`.
+- `src/tests/math_visuals_test.cpp`
+- `docs/previews/fourier_epicycles.jpg`, `docs/previews/harmonograph.jpg`, `docs/previews/pendulum_fan.jpg`
+
+### Files updated
+- `src/render/visualizer.{hpp,cpp}`: three new ids between `dadras_attractor` and `audio_sphere_earth`, all on the line-art backdrop.
+- `src/render/renderer.cpp`: loads them.
+- `src/render/geometry_visuals.{hpp,cpp}`:
+  - creates and draws the math visuals lazily
+  - their backdrop accents
+  - `describe()` for the console line
+  - `uses_leads()` and `uses_auto_rotate()`: the harmonograph has no use for `[ ]`, and the pendulum fan has none for `T`
+  - the helpers moved to `visual_util.hpp`
+- `src/render/line_art.{hpp,cpp}`: `plane_view()` for flat figures.
+- `src/app.cpp`:
+  - The console line is now `[geometry] ...`, and names what `[ ]` controls on each visual, e.g. `circles 20` or `pendulums 20`.
+  - A key the current visual ignores leaves the shared setting unchanged, and the console says so, e.g. `[geometry] harmonograph ignores [ ]`. Without this, the change would only show up later, on another visual.
+- `CMakeLists.txt` (new sources, `sonividens_math_visuals_test`), `README.md`, `SHADERS.md`, `CLAUDE.md`
+
+### Verification
+- `sonividens_math_visuals_test` passes, and so do the attractor, FFT and analyzer tests.
+- The new test fails when the code is deliberately broken:
+  - an off-by-one epicycle frequency (226 failures)
+  - a wrong gravity term in the pendulum (the energy and normal-mode checks)
+  - unequal damping on one harmonograph circle ("the p circle stays round")
+- On a synthetic 120 BPM track, the hit detector fires once per kick in the drops and never in the breakdown.
+- All three render headlessly under Mesa with no GL errors:
+  - at 1 and 12 control steps (4 and 48 circles or pendulums)
+  - at the trail and speed extremes
+  - in every palette
+  - with the background off
+- The changed files pass the MinGW syntax check against the Windows headers. The two existing default-argument errors are patched out locally for that check, as before.
+- **Not yet done:** an MSVC build and a check on a real Windows GPU. `dist/` has **not** been rebuilt.
+
+### Manual smoke checklist
+- [ ] → from `dadras_attractor` steps through `fourier_epicycles`, `harmonograph` and `pendulum_fan`, then the Earth.
+- [ ] Epicycles: the circles pulse with the spectrum, and with a steady beat the figure morphs into a new one about every 20 s.
+- [ ] Harmonograph: the rosette precesses, swells in loud passages and spirals inward in quiet ones.
+- [ ] Pendulum fan: the pendulums peel apart and flip over the top in loud passages, and a kick gathers them back together about every 20 s.
+- [ ] `[` / `]` change the circle and pendulum counts four at a time, and the console names them.
+- [ ] On the harmonograph, `[` / `]` log `harmonograph ignores [ ]`, and the attractors keep their point count. On the pendulum fan, `T` logs `pendulum_fan ignores T`.

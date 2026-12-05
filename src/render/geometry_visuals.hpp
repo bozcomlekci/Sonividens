@@ -2,11 +2,13 @@
 
 #include "render/attractors.hpp"
 #include "render/line_art.hpp"
+#include "render/math_visuals.hpp"
 #include "render/visualizer.hpp"
 
 #include <array>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace sonividens::render {
@@ -49,8 +51,9 @@ private:
     std::array<float, AttractorSystem::kMaxLeads> lead_energy_ {};
 };
 
-// Owns the shared line-art renderer and every geometry visual (created
-// lazily, the first time each is shown).
+// Owns the shared line-art renderer and every geometry visual: the
+// attractors and the math visuals (created lazily, the first time each is
+// shown).
 class GeometryVisuals {
 public:
     GeometryVisuals();
@@ -63,6 +66,15 @@ public:
 
     static bool handles(VisualShaderId id);
 
+    // Whether `id` uses the shared lead count ([ ]) and auto-rotation (T).
+    // The harmonograph has a single pen, and the pendulum fan's gravity
+    // points down, so App leaves those settings alone there.
+    static bool uses_leads(VisualShaderId id);
+    static bool uses_auto_rotate(VisualShaderId id);
+
+    // One line describing the controls as `id` uses them, for the console.
+    static std::string describe(VisualShaderId id, const GeometryControls& controls);
+
     // Palette colour for the backdrop halo.
     std::array<float, 3> accent(VisualShaderId id, const GeometryControls& controls) const;
 
@@ -74,6 +86,9 @@ private:
 
     LineArtRenderer art_;
     std::array<std::unique_ptr<AttractorVisual>, kAttractorKindCount> attractors_;
+    std::unique_ptr<EpicycleVisual>     epicycles_;
+    std::unique_ptr<HarmonographVisual> harmonograph_;
+    std::unique_ptr<PendulumFanVisual>  pendulum_fan_;
 };
 
 } // namespace sonividens::render

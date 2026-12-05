@@ -52,6 +52,10 @@ using Mat3 = std::array<float, 9>;
 // tilts it toward the viewer by `pitch`; scaled by `scale`.
 Mat3 orbit_view(const Vec3f& up_axis, float yaw, float pitch, float scale);
 
+// View for flat figures drawn in the world XY plane: face-on, then turned
+// by `yaw` and tilted by `pitch` (mouse drag); scaled by `scale`.
+Mat3 plane_view(float yaw, float pitch, float scale);
+
 // Two unit vectors perpendicular to `axis` (and to each other), forming a
 // right-handed basis (e1, axis, e3) -- the same one orbit_view uses.
 void perpendicular_basis(const Vec3f& axis, Vec3f& e1, Vec3f& e3);

@@ -100,6 +100,9 @@ std::string_view VisualizerDirector::shader_name(VisualShaderId shader) {
         case VisualShaderId::AizawaAttractor:    return "aizawa_attractor";
         case VisualShaderId::ThomasAttractor:    return "thomas_attractor";
         case VisualShaderId::DadrasAttractor:    return "dadras_attractor";
+        case VisualShaderId::FourierEpicycles:   return "fourier_epicycles";
+        case VisualShaderId::Harmonograph:       return "harmonograph";
+        case VisualShaderId::PendulumFan:        return "pendulum_fan";
     }
     return "audio_sphere_transparent";
 }
@@ -122,7 +125,10 @@ std::string_view VisualizerDirector::shader_path(VisualShaderId shader) {
         case VisualShaderId::LorenzAttractor:
         case VisualShaderId::AizawaAttractor:
         case VisualShaderId::ThomasAttractor:
-        case VisualShaderId::DadrasAttractor:    return "assets/shaders/line_art_backdrop.frag";
+        case VisualShaderId::DadrasAttractor:
+        case VisualShaderId::FourierEpicycles:
+        case VisualShaderId::Harmonograph:
+        case VisualShaderId::PendulumFan:        return "assets/shaders/line_art_backdrop.frag";
     }
     return "assets/shaders/audio_sphere_transparent.frag";
 }
@@ -143,7 +149,10 @@ VisualShaderId next_shader(VisualShaderId current) {
         case VisualShaderId::LorenzAttractor:        return VisualShaderId::AizawaAttractor;
         case VisualShaderId::AizawaAttractor:        return VisualShaderId::ThomasAttractor;
         case VisualShaderId::ThomasAttractor:        return VisualShaderId::DadrasAttractor;
-        case VisualShaderId::DadrasAttractor:        return VisualShaderId::AudioSphereEarth;
+        case VisualShaderId::DadrasAttractor:        return VisualShaderId::FourierEpicycles;
+        case VisualShaderId::FourierEpicycles:       return VisualShaderId::Harmonograph;
+        case VisualShaderId::Harmonograph:           return VisualShaderId::PendulumFan;
+        case VisualShaderId::PendulumFan:            return VisualShaderId::AudioSphereEarth;
         case VisualShaderId::AudioSphereEarth:       return VisualShaderId::AudioSphereTransparent;
     }
     return VisualShaderId::AudioSphereTransparent;
@@ -166,7 +175,10 @@ VisualShaderId prev_shader(VisualShaderId current) {
         case VisualShaderId::AizawaAttractor:        return VisualShaderId::LorenzAttractor;
         case VisualShaderId::ThomasAttractor:        return VisualShaderId::AizawaAttractor;
         case VisualShaderId::DadrasAttractor:        return VisualShaderId::ThomasAttractor;
-        case VisualShaderId::AudioSphereEarth:       return VisualShaderId::DadrasAttractor;
+        case VisualShaderId::FourierEpicycles:       return VisualShaderId::DadrasAttractor;
+        case VisualShaderId::Harmonograph:           return VisualShaderId::FourierEpicycles;
+        case VisualShaderId::PendulumFan:            return VisualShaderId::Harmonograph;
+        case VisualShaderId::AudioSphereEarth:       return VisualShaderId::PendulumFan;
     }
     return VisualShaderId::AudioSphereTransparent;
 }

@@ -264,29 +264,34 @@ void App::handle_geometry_keys_(render::VisualShaderId shader) {
         for (wchar_t c : chars) any = window_.was_char_typed(c) || any;
         return any;
     };
+    // A key the current visual has no use for leaves the shared setting
+    // alone, so it doesn't change later on another visual.
+    const bool  leads  = render::GeometryVisuals::uses_leads(shader);
+    const bool  rotate = render::GeometryVisuals::uses_auto_rotate(shader);
+    const char* unused = nullptr;
     render::GeometryControls c = geometry_controls_;
     bool hit = false;
-    if (typed({L'['}))                { c.fewer_leads();        hit = true; }
-    if (typed({L']'}))                { c.more_leads();         hit = true; }
+    if (typed({L'['}))                { if (leads) c.fewer_leads(); else unused = "[ ]"; hit = true; }
+    if (typed({L']'}))                { if (leads) c.more_leads();  else unused = "[ ]"; hit = true; }
     if (typed({L'-'}))                { c.shorter_trails();     hit = true; }
     if (typed({L'=', L'+'}))          { c.longer_trails();      hit = true; }
     if (typed({L',', L'<'}))          { c.slower();             hit = true; }
     if (typed({L'.', L'>'}))          { c.faster();             hit = true; }
     if (window_.was_key_pressed('C')) { c.next_palette();       hit = true; }
-    if (window_.was_key_pressed('T')) { c.toggle_auto_rotate(); hit = true; }
+    if (window_.was_key_pressed('T')) { if (rotate) c.toggle_auto_rotate(); else unused = "T"; hit = true; }
     if (typed({L'0'}))                { c.reset();              hit = true; }
     if (!hit) return;
 
     if (!render::GeometryVisuals::handles(shader)) {
-        std::cout << "[attractor] these keys control the attractor visuals\n";
+        std::cout << "[geometry] these keys control the attractor and math visuals\n";
         return;
     }
+    if (unused) {
+        std::cout << "[geometry] " << render::VisualizerDirector::shader_name(shader) << " ignores " << unused
+                  << '\n';
+    }
     geometry_controls_ = c;
-    std::ostringstream line;
-    line << std::fixed << std::setprecision(2) << "[attractor] points " << c.leads << " | trails "
-         << c.trail_scale() << "x | speed " << c.speed_scale() << "x | palette "
-         << render::control_palette(c.palette).name << " | auto-rotate " << (c.auto_rotate ? "on" : "off");
-    std::cout << line.str() << '\n';
+    std::cout << "[geometry] " << render::GeometryVisuals::describe(shader, c) << '\n';
 }
 
 } // namespace sonividens

@@ -27,6 +27,9 @@ enum class VisualShaderId {
     AizawaAttractor,
     ThomasAttractor,
     DadrasAttractor,
+    FourierEpicycles,
+    Harmonograph,
+    PendulumFan,
     AudioSphereEarth
 };
 
@@ -59,7 +62,8 @@ struct VisualUniforms {
     std::array<float, 64> freq_history {};
     std::array<float, 64> phase_history {};
 
-    // Attractor controls (keys [ ] - = , . C T 0); other visuals ignore them.
+    // Geometry controls (keys [ ] - = , . C T 0) for the attractor and math
+    // visuals; the other visuals ignore them.
     GeometryControls geometry {};
 };
 
